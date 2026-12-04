@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="565" viewBox="0 0 720 565" role="img" aria-labelledby="title">
+  <title id="title">浏览器 Event Loop</title>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #242019; text-anchor: middle; }
+    .heading { font-size: 24px; font-weight: 700; }
+    .label { font-size: 19px; font-weight: 700; }
+    .detail { font-size: 16px; fill: #514c43; }
+    .edge { fill: none; stroke: #9a3412; stroke-width: 2.5; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <rect width="720" height="565" rx="22" fill="#f3efe7"/>
+  <text class="heading" x="360" y="45">浏览器 Event Loop</text>
+
+  <rect x="70" y="70" width="580" height="131" rx="16" fill="#fffdf9" stroke="#dbd0c1"/>
+  <text class="label" x="360" y="100">Task Queue 分配示例</text>
+  <rect x="91" y="116" width="249" height="40" rx="9" fill="#f8ebe3"/>
+  <rect x="351" y="116" width="278" height="40" rx="9" fill="#f8ebe3"/>
+  <text class="detail" x="215" y="142">队列 A ← 键盘、鼠标输入</text>
+  <text class="detail" x="490" y="142">队列 B ← 定时器、网络</text>
+  <text class="detail" x="360" y="181">每个来源关联一个队列，多个来源可以共用队列</text>
+
+  <path class="edge" d="M360 201 V226"/>
+  <rect x="90" y="230" width="540" height="74" rx="15" fill="#fffdf9" stroke="#dbd0c1"/>
+  <text class="label" x="360" y="260">浏览器选一个有可执行任务的队列</text>
+  <text class="detail" x="360" y="285">从选中的队列取最早的可执行 task，运行一个</text>
+
+  <path class="edge" d="M360 304 V329"/>
+  <rect x="90" y="333" width="540" height="92" rx="15" fill="#e4ede2" stroke="#bbcdbb"/>
+  <text class="label" x="360" y="363">微任务检查点</text>
+  <text class="detail" x="360" y="389">Promise 回调 · await 续体 · queueMicrotask()</text>
+  <text class="detail" x="360" y="413">按入队顺序执行，直到队列清空</text>
+
+  <path class="edge" d="M360 425 V450"/>
+  <rect x="90" y="454" width="540" height="66" rx="15" fill="#fffdf9" stroke="#dbd0c1"/>
+  <text class="label" x="360" y="482">有渲染机会时，可更新页面</text>
+  <text class="detail" x="360" y="505">随后再选择可运行的 task</text>
+  <path class="edge" d="M630 487 H670 Q684 487 684 473 V281 Q684 267 670 267 H634"/>
+</svg>

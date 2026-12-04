@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="667" viewBox="0 0 720 667" role="img" aria-labelledby="title">
+  <title id="title">顶层和 I/O 回调中的执行顺序与 check 的快照队列</title>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #242019; text-anchor: middle; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font: 700 18px Consolas, "Cascadia Mono", monospace; }
+    .detail { font-size: 17px; fill: #514c43; }
+    .edge { fill: none; stroke: #9a3412; stroke-width: 2.5; marker-end: url(#arrow); }
+    .card { fill: #fffdf9; stroke: #dbd0c1; }
+    .batch { fill: #e4ede2; stroke: #bbcdbb; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <rect width="720" height="667" rx="22" fill="#f3efe7"/>
+  <text class="heading" x="360" y="44">在入口脚本顶层登记两个回调</text>
+  <rect class="card" x="27" y="67" width="323" height="91" rx="12"/>
+  <rect class="card" x="370" y="67" width="323" height="91" rx="12"/>
+  <text class="detail" x="188" y="98">首次检查时，定时器已到期</text>
+  <text class="label" x="188" y="131">timeout → immediate</text>
+  <text class="detail" x="531" y="98">首次检查时，定时器未到期</text>
+  <text class="label" x="531" y="131">immediate → timeout</text>
+  <path d="M35 178 H685" stroke="#dbd0c1"/>
+
+  <g transform="translate(0 178)">
+    <text class="heading" x="360" y="44">在同一个 I/O 回调里登记两个回调</text>
+
+    <rect class="card" x="27" y="67" width="194" height="93" rx="12"/>
+    <text class="label" x="124" y="104">poll</text>
+    <text class="detail" x="124" y="133">在 I/O 回调里登记</text>
+    <path class="edge" d="M221 113 H262"/>
+
+    <rect class="batch" x="266" y="67" width="189" height="93" rx="12"/>
+    <text class="label" x="360" y="104">check</text>
+    <text class="detail" x="360" y="133">执行 setImmediate()</text>
+    <path class="edge" d="M455 113 H496"/>
+
+    <rect class="card" x="500" y="67" width="194" height="93" rx="12"/>
+    <text class="label" x="597" y="104">timers</text>
+    <text class="detail" x="597" y="133">执行 setTimeout()</text>
+    <text class="detail" x="360" y="191">经过 close callbacks 后进入 timers，定时器到期才执行</text>
+
+    <path d="M35 217 H685" stroke="#dbd0c1"/>
+    <text class="heading" x="360" y="251">check 如何处理快照队列</text>
+    <rect class="batch" x="37" y="275" width="389" height="171" rx="15"/>
+    <text class="label" x="231" y="308">本轮 check</text>
+    <text class="detail" x="231" y="338">入口摘出已经登记的 A、B</text>
+    <text class="detail" x="231" y="367">执行 A，A 内又登记了 C</text>
+    <text class="detail" x="231" y="396">继续执行原批次中的 B</text>
+    <path class="edge" d="M426 360 H486"/>
+    <rect class="card" x="490" y="275" width="193" height="171" rx="15"/>
+    <text class="label" x="586" y="308">下一轮 check</text>
+    <text class="detail" x="586" y="359">摘出新批次</text>
+    <text class="detail" x="586" y="388">执行 C</text>
+  </g>
+</svg>

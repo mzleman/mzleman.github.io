@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1406" viewBox="0 0 720 1406" role="img" aria-labelledby="title">
+  <title id="title">Node.js Event Loop 的启动、六个阶段与进程退出</title>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #242019; text-anchor: middle; }
+    .heading { font-size: 24px; font-weight: 700; }
+    .phase { font: 700 22px Consolas, "Cascadia Mono", monospace; }
+    .label { font-size: 20px; font-weight: 700; }
+    .detail { font-size: 17px; fill: #514c43; }
+    .startup-detail { text-anchor: start; }
+    .edge { fill: none; stroke: #9a3412; stroke-width: 2.5; marker-end: url(#arrow); }
+    .reenter { stroke-dasharray: 6 5; }
+    .focus { fill: #e4ede2; stroke: #bbcdbb; }
+    .internal { fill: #fffdf9; stroke: #dbd0c1; }
+    .startup { fill: #f8ebe3; stroke: #e9c8b7; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <rect width="720" height="1406" rx="22" fill="#f3efe7"/>
+  <text class="heading" x="360" y="46">Node.js Event Loop 的启动、六个阶段与进程退出</text>
+
+  <rect class="startup" x="42" y="78" width="281" height="62" rx="15"/>
+  <text class="label" x="182" y="116">执行全局代码</text>
+  <text class="detail startup-detail" x="350" y="103">运行入口脚本的同步顶层代码</text>
+  <text class="detail startup-detail" x="350" y="128">可登记定时器、发起 I/O 等</text>
+  <path class="edge" d="M182 140 V163"/>
+
+  <rect class="startup" x="42" y="167" width="281" height="62" rx="15"/>
+  <text class="label" x="182" y="205">额外检查 timers</text>
+  <text class="detail startup-detail" x="399" y="192">默认模式下首次进入或重入 libuv 时</text>
+  <text class="detail startup-detail" x="399" y="217">只执行已经到期的定时器</text>
+  <path class="edge" d="M182 229 V265"/>
+  <text class="label" x="537" y="252">常规循环</text>
+
+  <g transform="translate(0 186)">
+    <rect class="internal" x="42" y="83" width="281" height="91" rx="15"/>
+    <text class="phase" x="182" y="120">pending callbacks</text>
+    <text class="detail" x="182" y="149">部分延后的底层 I/O 回调</text>
+    <path class="edge" d="M323 128 H393"/>
+
+    <rect class="internal" x="397" y="83" width="281" height="91" rx="15"/>
+    <text class="phase" x="537" y="120">idle, prepare</text>
+    <text class="detail" x="537" y="149">libuv 内部回调</text>
+    <path class="edge" d="M537 174 V222"/>
+
+    <rect class="focus" x="397" y="226" width="281" height="112" rx="15"/>
+    <text class="phase" x="537" y="263">poll</text>
+    <text class="detail" x="537" y="292">等待 I/O，并分派就绪事件</text>
+    <text class="detail" x="537" y="316">处理完本次事件或达到轮询上限</text>
+    <path class="edge" d="M397 271 H327"/>
+
+    <rect class="focus" x="42" y="226" width="281" height="112" rx="15"/>
+    <text class="phase" x="182" y="263">check</text>
+    <text class="detail" x="182" y="292">执行 setImmediate()</text>
+    <text class="detail" x="182" y="316">本批执行完即退出</text>
+    <path class="edge" d="M182 338 V365"/>
+
+    <rect class="focus" x="42" y="369" width="281" height="112" rx="15"/>
+    <text class="phase" x="182" y="406">close callbacks</text>
+    <text class="detail" x="182" y="435">处理句柄关闭回调</text>
+    <text class="detail" x="182" y="459">本批处理完即退出</text>
+    <path class="edge" d="M323 414 H393"/>
+
+    <rect class="focus" x="397" y="369" width="281" height="112" rx="15"/>
+    <text class="phase" x="537" y="406">timers</text>
+    <text class="detail" x="537" y="435">执行已到期的定时器</text>
+    <text class="detail" x="537" y="459">没有到期的定时器时退出</text>
+  </g>
+
+  <path class="edge" d="M537 667 V679 Q537 691 525 691 H372 Q360 691 360 703 V713"/>
+  <rect class="internal" x="170" y="717" width="380" height="72" rx="15"/>
+  <text class="label" x="360" y="748">还有工作保持 libuv 循环活跃？</text>
+  <text class="detail" x="360" y="773">活动的引用句柄、待完成的请求等</text>
+  <path class="edge" d="M170 753 H34 Q17 753 17 736 V331 Q17 314 34 314 H38"/>
+  <text class="detail" x="91" y="742">有，继续下一轮</text>
+  <path class="edge" d="M360 789 V823"/>
+  <text class="detail startup-detail" x="378" y="812">无，libuv 返回 Node.js</text>
+
+  <rect class="startup" x="120" y="827" width="480" height="80" rx="15"/>
+  <text class="label" x="360" y="858">触发 beforeExit(code)</text>
+  <text class="detail" x="360" y="885">处理平台任务后仍无工作时，执行监听器</text>
+  <path class="edge" d="M360 907 V932"/>
+
+  <rect class="focus" x="160" y="936" width="400" height="63" rx="15"/>
+  <text class="label" x="360" y="963">处理 nextTick 和微任务</text>
+  <text class="detail" x="360" y="986">在当前检查点执行已入队的回调</text>
+  <path class="edge" d="M360 999 V1023"/>
+  <rect class="internal" x="170" y="1027" width="380" height="55" rx="15"/>
+  <text class="label" x="360" y="1061">队列里还有回调？</text>
+  <path class="edge" d="M170 1054 H56 Q42 1054 42 1040 V982 Q42 968 56 968 H156"/>
+  <text class="detail" x="105" y="1043">有，继续执行</text>
+  <path class="edge" d="M360 1082 V1120"/>
+  <text class="detail startup-detail" x="378" y="1107">无，队列已清空</text>
+  <path class="edge reenter" d="M550 1151 H687 Q702 1151 702 1136 V166 Q702 154 690 154 H383 Q371 154 371 166 V186 Q371 198 359 198 H327"/>
+
+  <g transform="translate(0 191)">
+    <rect class="internal" x="170" y="933" width="380" height="54" rx="15"/>
+    <text class="label" x="360" y="967">还有工作保持 libuv 循环活跃？</text>
+    <text class="detail" x="622" y="946">有，重入 libuv</text>
+    <path class="edge" d="M360 987 V1023"/>
+    <text class="detail startup-detail" x="378" y="1010">无，确定退出</text>
+
+    <rect class="startup" x="176" y="1027" width="368" height="79" rx="15"/>
+    <text class="label" x="360" y="1057">触发 exit(code)</text>
+    <text class="detail" x="360" y="1083">同步执行已注册的监听器</text>
+    <rect class="internal" x="573" y="1037" width="129" height="58" rx="10"/>
+    <text class="detail" x="637" y="1061">process.exit()</text>
+    <text class="detail" x="637" y="1083">强制退出</text>
+    <path class="edge" d="M573 1066 H548"/>
+    <path class="edge" d="M360 1106 V1132"/>
+
+    <rect class="internal" x="224" y="1136" width="272" height="44" rx="12"/>
+    <text class="label" x="360" y="1165">进程以退出码结束</text>
+    <text class="detail" x="360" y="1202">按 Node.js 20 起的默认循环流程绘制</text>
+  </g>
+</svg>
