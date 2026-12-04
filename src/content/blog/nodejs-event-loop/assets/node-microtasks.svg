@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="490" viewBox="0 0 720 490" role="img" aria-labelledby="title">
+  <title id="title">Node.js 的 nextTick 和微任务执行顺序</title>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #242019; text-anchor: middle; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 700; }
+    .detail { font-size: 16px; fill: #514c43; }
+    .edge { fill: none; stroke: #9a3412; stroke-width: 2.5; marker-end: url(#arrow); }
+    .ticks { fill: #f8ebe3; stroke: #e9c8b7; }
+    .micro { fill: #e4ede2; stroke: #bbcdbb; }
+    .neutral { fill: #fffdf9; stroke: #dbd0c1; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <rect width="720" height="490" rx="22" fill="#f3efe7"/>
+
+  <text class="heading" x="360" y="45">Node.js 返回到队列检查点</text>
+  <rect class="neutral" x="65" y="68" width="550" height="45" rx="12"/>
+  <text class="label" x="340" y="97">入口同步代码或一次外层 JS 回调结束</text>
+  <path class="edge" d="M340 113 V136"/>
+
+  <rect class="ticks" x="65" y="140" width="550" height="45" rx="12"/>
+  <text class="label" x="340" y="169">清空 nextTick 队列</text>
+  <path class="edge" d="M340 185 V208"/>
+
+  <rect class="micro" x="65" y="212" width="550" height="45" rx="12"/>
+  <text class="label" x="340" y="241">清空 V8 微任务队列</text>
+  <path class="edge" d="M615 234 H659 Q673 234 673 220 V177 Q673 163 659 163 H619"/>
+  <text class="detail" x="340" y="283">若微任务添加了 nextTick，清空微任务后回来处理</text>
+
+  <path d="M35 309 H685" stroke="#dbd0c1"/>
+  <text class="heading" x="360" y="342">同一段示例在 CJS 与 ESM 入口的输出</text>
+
+  <text class="label" x="72" y="387">CJS</text>
+  <rect class="neutral" x="116" y="361" width="81" height="40" rx="9"/>
+  <text class="label" x="156" y="387">sync</text>
+  <path class="edge" d="M197 381 H223"/>
+  <rect class="ticks" x="227" y="361" width="133" height="40" rx="9"/>
+  <text class="label" x="293" y="387">nextTick</text>
+  <path class="edge" d="M360 381 H386"/>
+  <rect class="micro" x="390" y="361" width="280" height="40" rx="9"/>
+  <text class="label" x="530" y="387">promise → microtask</text>
+
+  <text class="label" x="72" y="450">ESM</text>
+  <rect class="neutral" x="116" y="424" width="81" height="40" rx="9"/>
+  <text class="label" x="156" y="450">sync</text>
+  <path class="edge" d="M197 444 H223"/>
+  <rect class="micro" x="227" y="424" width="280" height="40" rx="9"/>
+  <text class="label" x="367" y="450">promise → microtask</text>
+  <path class="edge" d="M507 444 H533"/>
+  <rect class="ticks" x="537" y="424" width="133" height="40" rx="9"/>
+  <text class="label" x="603" y="450">nextTick</text>
+</svg>

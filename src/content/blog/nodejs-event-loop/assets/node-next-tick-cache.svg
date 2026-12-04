@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="386" viewBox="0 0 720 386" role="img" aria-labelledby="title">
+  <title id="title">用 nextTick 让缓存命中后的回调也保持异步</title>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #242019; text-anchor: middle; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 19px; font-weight: 700; }
+    .detail { font-size: 17px; fill: #514c43; }
+    .edge { fill: none; stroke: #9a3412; stroke-width: 2.5; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <rect width="720" height="386" rx="22" fill="#f3efe7"/>
+  <text class="heading" x="360" y="45">用 nextTick 保持回调异步</text>
+
+  <rect x="216" y="68" width="288" height="48" rx="12" fill="#fffdf9" stroke="#dbd0c1"/>
+  <text class="label" x="360" y="99">调用读取接口并检查缓存</text>
+  <path class="edge" d="M360 116 V135 H185 V153"/>
+  <path class="edge" d="M360 116 V135 H535 V153"/>
+
+  <rect x="45" y="157" width="280" height="103" rx="15" fill="#f8ebe3" stroke="#e9c8b7"/>
+  <text class="label" x="185" y="190">缓存命中</text>
+  <text class="detail" x="185" y="219">已有结果</text>
+  <text class="detail" x="185" y="244">用 nextTick 推迟回调</text>
+
+  <rect x="395" y="157" width="280" height="103" rx="15" fill="#e4ede2" stroke="#bbcdbb"/>
+  <text class="label" x="535" y="190">缓存未命中</text>
+  <text class="detail" x="535" y="219">发起异步 I/O</text>
+  <text class="detail" x="535" y="244">I/O 完成后再执行回调</text>
+
+  <path class="edge" d="M185 260 V280 H335 V298"/>
+  <path class="edge" d="M535 260 V280 H385 V298"/>
+  <rect x="110" y="302" width="500" height="48" rx="12" fill="#fffdf9" stroke="#dbd0c1"/>
+  <text class="label" x="360" y="333">调用者先跑完当前同步代码，随后才收到回调</text>
+</svg>
