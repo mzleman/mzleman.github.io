@@ -299,6 +299,96 @@ root entry
 
 外层的 `exports["./worker"]` 决定调用方如何进入 worker。进入后，worker 仍根据自己的文件位置解析导入。只要目录布局相同，直接在 `consumer/` 下运行 `node node_modules/@scope-demo/toolkit/worker/probe.js` 也会得到 `root entry`。[Node.js 子路径导出](https://nodejs.org/api/packages.html#subpath-exports) · [CommonJS 解析顺序](https://nodejs.org/api/modules.html#all-together)
 
+#### 变体三：外层 toolkit 和嵌套 worker 各自声明 `imports`
+
+沿用变体二的安装位置和入口。`main.js` 仍通过 `@scope-demo/toolkit/worker` 加载 worker。接下来，worker 通过 `#config` 读取自己的配置，也可以通过 `#toolkit-config` 读取外层 toolkit 公开的配置。
+
+```text
+consumer/
+├── package.json
+├── main.js
+└── node_modules/@scope-demo/toolkit/
+    ├── package.json          # Scope A
+    ├── config.js             # 公开的配置入口
+    ├── defaults.js
+    └── worker/
+        ├── package.json      # Scope B
+        ├── config.js
+        └── probe.js
+```
+
+`toolkit/package.json` 为外层 Scope 声明两个私有别名，并公开 `./worker` 和 `./config`。
+
+```json
+{
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "imports": {
+    "#config": "./defaults.js",
+    "#root-only": "./defaults.js"
+  },
+  "exports": {
+    "./worker": "./worker/probe.js",
+    "./config": "./config.js"
+  }
+}
+```
+
+`toolkit/worker/package.json` 为 worker 声明自己的别名。`#config` 指向 worker 内的文件，`#toolkit-config` 指向外层包公开的子路径。
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js",
+    "#toolkit-config": "@scope-demo/toolkit/config"
+  }
+}
+```
+
+`consumer/package.json` 写成 `{"type":"module"}`，再按注释创建下面的文件。
+
+```js
+// consumer/main.js
+import '@scope-demo/toolkit/worker';
+
+// toolkit/defaults.js
+export default 'toolkit config';
+
+// toolkit/config.js
+export { default } from '#config';
+
+// toolkit/worker/config.js
+export default 'worker config';
+
+// toolkit/worker/probe.js
+import localConfig from '#config';
+import toolkitConfig from '#toolkit-config';
+
+console.log('#config ->', localConfig);
+console.log('#toolkit-config ->', toolkitConfig);
+
+try {
+  await import('#root-only');
+} catch (error) {
+  console.log('#root-only ->', error.code);
+}
+```
+
+```console
+$ node main.js
+#config -> worker config
+#toolkit-config -> toolkit config
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+```
+
+- 在 `worker/probe.js` 中，`#config` 读取 Scope B 的映射，命中 `worker/config.js`。
+- `#toolkit-config` 也先查 Scope B 的 `imports`。它映射到包子路径 `@scope-demo/toolkit/config`，再由外层 toolkit 的 `exports["./config"]` 找到 `toolkit/config.js`。这个文件里的 `#config` 读取的是 Scope A 的映射，因此返回 `defaults.js` 的值。
+- `#root-only` 只在 Scope A 声明。worker 执行到这条导入时用的是 Scope B，查不到就抛出 `ERR_PACKAGE_IMPORT_NOT_DEFINED`。
+
+[Node.js 的子路径导入说明](https://nodejs.org/api/packages.html#subpath-imports) · [ESM 解析算法](https://nodejs.org/api/esm.html#resolution-algorithm-specification)
+
 ### 4. Package Scope 与 npm package 的区别
 
 两者不是同一个概念。
