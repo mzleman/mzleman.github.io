@@ -78,42 +78,226 @@ Package Scope 主要影响 Node.js 对模块的解释和解析行为。
 
 **② 决定 `imports` 字段的查找范围**
 
-以 `#` 开头的包内部导入标识符，会在当前模块所属 Package Scope 的 `package.json` 中查找 `imports` 映射。
-
-例如：
-
-```
-{
-  "imports": {
-    "#utils": "./src/utils.js"
-  }
-}
-```
-
-在该 Scope 内的模块可以使用：
-
-```
-import utils from '#utils';
-```
-
-如果子目录有自己的 `package.json`，那么它就属于新的 Scope，查找 `imports` 时也会使用新的 `package.json`。
+写下 `import config from '#config'` 时，Node.js 根据**发起导入的文件**找到最近的 `package.json`，再查它的 `imports`。同一个 `#config` 可以在不同 Scope 中指向不同文件。如果当前 Scope 缺少这个映射，Node.js 会报 `ERR_PACKAGE_IMPORT_NOT_DEFINED`。
 
 **③ 参与包自引用（Self-referencing）**
 
-如果 `package.json` 定义了 `name` 和 `exports`，当前包内部的模块可以通过包名引用自身公开的入口：
+当前 Scope 的 `package.json` 声明了 `name` 和 `exports` 时，模块可以用这个包名导入 `exports` 中公开的入口。例如 `name` 是 `@scope-demo/toolkit`，`exports["."]` 指向 `./index.js`，那么 `import entry from '@scope-demo/toolkit'` 就会解析到这个 Scope 的 `index.js`。如果标识符中的包名和当前 Scope 的 `name` 不匹配，或者当前 Scope 没有 `exports`，Node.js 会按普通包名继续查找，例如在 `node_modules` 里查找已安装的包。[Node.js 的包自引用说明](https://nodejs.org/api/packages.html#self-referencing-a-package-using-its-name)
+
+#### 示例：同一个项目中的三个嵌套 Package Scope
+
+在一个空目录里创建下面这些文件。根目录、`worker/` 和 `worker/sandbox/` 各有一个 `package.json`，所以分别建立三个 Scope。这些文件可以直接用 Node.js 运行，无需安装依赖。
+
+```text
+scope-demo/
+├── package.json            # Scope A
+├── config.js
+├── index.js
+├── probe.js
+└── worker/
+    ├── package.json        # Scope B
+    ├── config.js
+    ├── index.js
+    ├── probe.js
+    └── sandbox/
+        ├── package.json    # Scope C
+        └── probe.js
+```
+
+`package.json`
 
 ```json
 {
-  "name": "my-package",
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js",
+    "#root-only": "./config.js"
+  },
   "exports": {
     ".": "./index.js"
   }
 }
 ```
 
-```js
-import something from 'my-package';
+`worker/package.json`
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js"
+  },
+  "exports": {
+    ".": "./index.js"
+  }
+}
 ```
+
+`worker/sandbox/package.json`
+
+```json
+{
+  "type": "module"
+}
+```
+
+四个目标模块各导出一个字符串，方便看出 Node.js 最终选中了哪个文件。按注释把每行放进对应的文件。
+
+```js
+// config.js
+export default 'root config';
+
+// index.js
+export default 'root entry';
+
+// worker/config.js
+export default 'worker config';
+
+// worker/index.js
+export default 'worker entry';
+```
+
+把下面这段代码原样放进三个 `probe.js`。这里用动态 `import()` 逐个尝试，某个标识符找不到时还能继续观察其他结果。
+
+```js
+for (const specifier of [
+  '#config',
+  '#root-only',
+  '@scope-demo/toolkit',
+  '@scope-demo/toolkit-worker',
+]) {
+  try {
+    const mod = await import(specifier);
+    console.log(`${specifier} -> ${mod.default}`);
+  } catch (error) {
+    console.log(`${specifier} -> ${error.code}`);
+  }
+}
+```
+
+从 `scope-demo/` 运行，三个脚本的输出如下。
+
+```console
+$ node probe.js
+#config -> root config
+#root-only -> root config
+@scope-demo/toolkit -> root entry
+@scope-demo/toolkit-worker -> ERR_MODULE_NOT_FOUND
+
+$ node worker/probe.js
+#config -> worker config
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+@scope-demo/toolkit -> ERR_MODULE_NOT_FOUND
+@scope-demo/toolkit-worker -> worker entry
+
+$ node worker/sandbox/probe.js
+#config -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+@scope-demo/toolkit -> ERR_MODULE_NOT_FOUND
+@scope-demo/toolkit-worker -> ERR_MODULE_NOT_FOUND
+```
+
+- **Scope A 和 B 都定义了 `#config`。** 两处都写 `./config.js`，但相对路径以**定义映射的 `package.json` 所在目录**为起点，因此加载的是各自的文件。B 缺少 `#root-only`，即使 A 有这个映射，B 也会报错。
+- **包自引用也从当前 Scope 开始。** A 可以通过 `@scope-demo/toolkit` 加载自己的入口，B 可以通过 `@scope-demo/toolkit-worker` 加载自己的入口。本例用普通包名查找另一方时找不到已安装的包，所以报 `ERR_MODULE_NOT_FOUND`。如果该包名能通过 `node_modules` 解析到，那次导入会按外部依赖解析。
+- **只有 `type` 的 `package.json` 也会建立新 Scope。** C 的 `probe.js` 仍按 ESM 运行，`imports` 和包自引用都只看 C 的配置。可以先把 `worker/sandbox/package.json` 临时改名，再重新跑 C 的脚本。它现在属于 B，输出会与 `worker/probe.js` 一致。
+
+[Node.js 的子路径导入说明](https://nodejs.org/api/packages.html#subpath-imports) · [ESM 解析算法](https://nodejs.org/api/esm.html#resolution-algorithm-specification)
+
+#### 变体一：包自引用与 `node_modules` 里的依赖同名
+
+在原示例里加一个 `worker/node_modules/@scope-demo/toolkit-worker/index.js`，内容为 `module.exports = 'dependency entry';`。然后创建 `worker/probe.cjs`，让它在 Scope B 中通过 CommonJS 加载这个名字。
+
+```js
+const entry = require('@scope-demo/toolkit-worker');
+console.log(entry.default);
+```
+
+```console
+$ node worker/probe.cjs
+worker entry
+```
+
+`require()` 先尝试包自引用，再查 `node_modules`。这里最近的 `worker/package.json` 声明了同名的 `name`，并通过 `exports["."]` 公开了 `worker/index.js`，因此会选中它。示例使用 Node.js 24，`require()` 可以加载这个同步的 ES 模块，`.default` 取出它的默认导出。[Node.js 的 CommonJS 解析顺序](https://nodejs.org/api/modules.html#all-together)
+
+再看子路径。假设 `worker/package.json` 的 `exports` 仍只公开 `"."`（包主入口），而 `worker/node_modules/@scope-demo/toolkit-worker/package.json` 公开了 `"./extra"`，比如映射到确实存在的 `./extra.cjs`。在 `worker/probe.cjs` 中执行下面这行。
+
+```js
+require('@scope-demo/toolkit-worker/extra');
+// Error [ERR_PACKAGE_PATH_NOT_EXPORTED]
+```
+
+Node.js 先用包名 `@scope-demo/toolkit-worker` 命中当前 Scope 的自引用，再用 **`worker/package.json` 自己的 `exports`** 解析 `./extra`。查不到这个子路径时，解析当场失败，同名依赖的 `exports` 不会被查阅。`ERR_PACKAGE_PATH_NOT_EXPORTED` 表示**包已经找到，请求的子路径未公开**。[Node.js 错误码说明](https://nodejs.org/api/errors.html#err_package_path_not_exported)
+
+#### 变体二：外层包公开 worker，worker 再加载外层包
+
+在消费项目里，`main.js` 通过 `@scope-demo/toolkit/worker` 加载 worker。worker 里的 `probe.js` 再执行 `require('@scope-demo/toolkit')`。
+
+```text
+consumer/
+├── package.json
+├── main.js
+└── node_modules/
+    └── @scope-demo/
+        └── toolkit/
+            ├── package.json    # Scope A
+            ├── index.js
+            └── worker/
+                ├── package.json # Scope B
+                └── probe.js
+```
+
+外层 `toolkit/package.json` 同时公开包主入口和 `./worker` 子路径。
+
+```json
+{
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./worker": "./worker/probe.js"
+  }
+}
+```
+
+本变体的 `toolkit/worker/package.json` 使用 CommonJS，让 `probe.js` 可以直接调用 `require()`。它仍然是一个独立的 Scope。
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "commonjs",
+  "exports": {
+    ".": "./probe.js"
+  }
+}
+```
+
+`consumer/package.json` 写成 `{"type":"module"}`，再按注释创建下面三个文件。
+
+```js
+// consumer/main.js
+import '@scope-demo/toolkit/worker';
+
+// toolkit/index.js
+export default 'root entry';
+
+// toolkit/worker/probe.js
+const toolkit = require('@scope-demo/toolkit');
+console.log(toolkit.default);
+```
+
+在 `consumer/` 中用 Node.js 24 运行：
+
+```console
+$ node main.js
+root entry
+```
+
+1. **`main.js` 导入 worker。** Node.js 在 `consumer/node_modules` 里找到 toolkit，读取它的 `exports["./worker"]`，然后执行 `worker/probe.js`。
+2. **`probe.js` 加载 toolkit。** 这次以 `probe.js` 为解析起点。最近的 `package.json` 属于 Scope B，包名是 `@scope-demo/toolkit-worker`，所以自引用未命中。Node.js 接着按普通包名向上查找 `node_modules`，在 `consumer/node_modules` 找到外层 toolkit，最后通过它的 `exports["."]` 加载 `index.js`。Node.js 24 可以用 `require()` 加载这个同步 ES 模块，`.default` 取出默认导出。
+
+外层的 `exports["./worker"]` 决定调用方如何进入 worker。进入后，worker 仍根据自己的文件位置解析导入。只要目录布局相同，直接在 `consumer/` 下运行 `node node_modules/@scope-demo/toolkit/worker/probe.js` 也会得到 `root entry`。[Node.js 子路径导出](https://nodejs.org/api/packages.html#subpath-exports) · [CommonJS 解析顺序](https://nodejs.org/api/modules.html#all-together)
 
 ### 4. Package Scope 与 npm package 的区别
 
