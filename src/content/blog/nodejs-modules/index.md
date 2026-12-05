@@ -691,8 +691,32 @@ Syntax Detection 是 Node.js 在模块类型不明确时，通过检查源代码
 
 
 
-### 基本语法
+### 模块上下文
+Node.js 执行 CommonJS 文件时，会把下面这些变量作为参数传给模块的包装函数。每个模块都可以直接使用它们，作用域在当前模块内。
 
+- `require(id)` 同步加载模块。可以传核心模块名（如 `node:fs`）、包名或本地文件路径。`require('./utils.cjs')` 从当前模块所在目录查找文件。
+- `module` 代表当前模块。其他文件用 `require()` 加载这个 CommonJS 模块时，拿到的是 `module.exports`。一开始 `exports` 指向同一个对象，可以用 `exports.foo = foo` 添加导出。要替换整个导出值，就给 `module.exports` 赋值。
+- `__filename` 是当前模块文件的绝对路径，`__dirname` 是它所在目录的绝对路径。
+
+```js
+// config.cjs
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+
+module.exports = function readConfig() {
+  return JSON.parse(readFileSync(join(__dirname, 'config.json'), 'utf8'))
+}
+```
+
+这里用 `__dirname` 找和脚本放在一起的 `config.json`。`process.cwd()` 取的是进程的当前工作目录，从不同目录启动 Node.js 时，它的值可能不同。
+
+`require` 本身是个函数，下面三个成员最常用。
+
+- `require.resolve(id)` 按 `require()` 的规则查找模块，只做解析。对文件模块，它返回解析后的绝对路径，例如 `require.resolve('./config.cjs')`。找不到模块时会抛出 `MODULE_NOT_FOUND`。
+- `require.cache` 是 CommonJS 的模块缓存。文件模块以解析后的绝对路径为键。加载过 `./config.cjs` 后，可以用 `require.cache[require.resolve('./config.cjs')]` 查看对应的模块对象。
+- `require.main` 指向程序入口的 CommonJS 模块对象。用 `require.main === module` 可以判断当前文件是否是入口。如果入口是 ES Module，`require.main` 就是 `undefined`。
+
+### 基本语法
 `require(id)` 同步加载一个模块，返回值是对方的 `module.exports`。`id` 可以是相对当前文件的路径、一个包名，或 `node:fs` 这种内置模块。相对路径相对的是当前文件，不是启动 Node 时的工作目录。
 
 **注意：** CommonJS 的 JS 文件不允许出现顶层 `await`，但可以通过 `import()` 动态导入 ESM。
@@ -727,19 +751,61 @@ module.exports = { b: 2 };
 
 只写 `exports = { b: 2 }` 也不会生效。`exports` 是参数，重新赋值只改了这个参数的指向，`module.exports` 仍是原来的空对象。
 
-`__filename` 是当前文件的绝对路径，`__dirname` 是它所在的目录。
 
-模块顶层的 `this` 指向一开始的那个 exports 对象。包装器调用这个函数时，把 `this` 设成了当时的 `module.exports`，所以刚进文件时 `this === exports`。之后如果执行了 `module.exports = ...`，`this` 和 `exports` 仍是旧对象，调用方拿到的是新值。
+### 变量声明、对未声明变量赋值
+
+CommonJS 文件的顶层是 Node.js 模块包装函数的函数体。顶层声明的名字自动留在当前模块内。其他模块通过 `require()` 读取的是 `module.exports`。
+
+- 顶层的 `var` 和 `function` 声明属于包装函数的作用域。写在顶层 `if` 块里的 `var` 也属于这个作用域。
+- `let` 和 `const` 属于所在的词法作用域。写在文件顶层时，整个模块都能访问。写在 `if` 等块里时，只有那个块及其内部能访问。
+- CommonJS中，对未声明的变量进行赋值存在特殊行为。例如`name = value` 是赋值，它会先查找已有的绑定，如果完全找不到这个名字，非严格模式下通常会创建 `globalThis.name`，严格模式下会抛出 `ReferenceError`。
+
 ```js
-console.log(this === exports); // true
+// scope.cjs
+if (true) {
+  var count = 1
+  let label = 'ready'
+}
 
-exports.a = 1;
-module.exports = { b: 2 };
+console.log(count) // 1
+console.log(typeof label) // 'undefined'，块外找不到 label
+console.log(Object.hasOwn(globalThis, 'count')) // false
 
-console.log(this.a); // 1
-console.log(this.b); // undefined
+accidentalValue = 2
+console.log(globalThis.accidentalValue) // 2
 ```
-文件里自己写的函数，`this` 按普通 JavaScript 的调用规则来。顶层的箭头函数没有自己的 `this`，沿用模块这一层，也就是那个 exports。
+
+把 `'use strict'` 加到文件开头后，示例中的 `accidentalValue = 2` 会抛出 `ReferenceError`。如果确实要写入全局对象，可以显式写 `globalThis.accidentalValue = 2`。
+
+### `this`指向问题
+
+- **模块顶层**。Node.js 调用模块包装函数时，把初始的 `module.exports` 对象作为 `this` 传进去。即使文件开头写了 `'use strict'`，顶层 `this` 仍然指向这个对象。后续给 `module.exports` 赋新值，顶层 `this` 仍指向原来的对象。
+- **顶层声明的普通函数**。直接调用 `fn()` 时，非严格函数里的 `this` 是 `globalThis`，严格函数里是 `undefined`。如果把函数挂到对象上，再通过 `obj.fn()` 调用，`this` 就是 `obj`。
+- **顶层定义的箭头函数**。箭头函数沿用外层的 `this`，因此这里取到的是初始的 `module.exports` 对象。
+
+```js
+// this-demo.cjs
+function fn() {
+  return this
+}
+
+function strictFn() {
+  'use strict'
+  return this
+}
+
+const arrow = () => this
+const obj = { fn }
+
+console.log(this === module.exports) // true
+console.log(fn() === globalThis) // true
+console.log(strictFn()) // undefined
+console.log(obj.fn() === obj) // true
+
+module.exports = { fn }
+console.log(this === module.exports) // false
+console.log(arrow() === this) // true
+```
 
 
 
@@ -1003,8 +1069,36 @@ addon.hello();
 
 ES Module 是 JavaScript 语言标准里的模块格式。一个文件就是一个模块。对外的值用 `export` 声明，依赖用 `import` 声明。文件是 `.mjs`，Node会按照ES Module的语法规则解析该模块，或者最近一层 `package.json` 写了 `"type": "module"` 时，`.js` 也按ES Module处理。
 
-### 基本语法
 
+### 模块上下文
+ES Module 用 `import` 和 `export` 导入和导出。当前模块的信息可以从 `import.meta` 读取。
+
+- `import.meta.url` 是当前模块的 URL。本地文件的 URL 形如 `file:///app/config.mjs`，可以用 `new URL('./config.json', import.meta.url)` 定位同目录的文件。
+- `import.meta.filename` 和 `import.meta.dirname` 分别是模块文件和所在目录的绝对路径，对应 CommonJS 的 `__filename` 和 `__dirname`。这两个属性只在 `file:` 模块中可用，从 Node.js 20.11.0 和 21.2.0 起提供。
+
+这里的 `file:` 模块指**解析后的 URL 以 `file:` 开头**的模块。`import './utils.mjs'` 写的是相对路径，Node.js 会把它解析成类似 `file:///app/utils.mjs` 的 URL。用包名导入时，如果包的入口解析到磁盘上的文件，也属于这种情况。
+
+Node.js 默认还支持两种模块 URL。
+
+- `node:` 指 Node.js 内置模块，例如 `import { readFile } from 'node:fs/promises'`。内置模块 `fs` 即使用 `import 'fs'` 导入，也会解析成 `node:fs`。
+- `data:` 把内容直接写进 URL，例如 `import 'data:text/javascript,export default 42'`。代码来自 URL 本身，因此也没有对应的文件路径或目录。
+
+`https:` 之类的网络 URL 需要自定义加载器才能导入。
+
+```js
+// config.mjs
+import { readFileSync } from 'node:fs'
+
+export default function readConfig() {
+  const configURL = new URL('./config.json', import.meta.url)
+  return JSON.parse(readFileSync(configURL, 'utf8'))
+}
+```
+
+`readFileSync()` 可以直接接收 `file:` URL。需要文件系统路径字符串时，可以用 `node:url` 的 `fileURLToPath()` 转换。
+
+
+### 基本语法
 具名导出和默认导出：
 
 ```js
@@ -1067,6 +1161,56 @@ console.log(n); // 1
 `import.meta.url` 是当前文件的地址，形如 `file:///D:/app/main.js`。`import.meta.filename` 是绝对路径，`import.meta.dirname` 是它所在的目录。
 
 模块顶层的 `this` 是 `undefined`。文件里自己写的函数，`this` 按普通 JavaScript 的调用规则来。
+
+### 变量声明、对未声明变量赋值
+
+ES Module 有自己的模块作用域。顶层的 `var`、`let`、`const` 和 `function` 都在当前模块中建立绑定，不会自动成为 `globalThis` 的属性。其他模块可以通过 `import` 访问显式 `export` 的绑定。
+
+- 顶层普通代码块中的 `var` 仍属于模块作用域。写在函数里的 `var` 属于那个函数。
+- 块内的 `let`、`const` 和 `function` 声明都只在块内及其内部可见。
+- `name = value` 会先查找已有的绑定。找到可写的绑定时，就更新它的值。
+
+```js
+// scope.mjs
+if (true) {
+  var count = 1
+  const label = 'ready'
+}
+
+console.log(count) // 1
+console.log(typeof label) // 'undefined'，块外找不到 label
+console.log(Object.hasOwn(globalThis, 'count')) // false
+
+count = 2
+console.log(count) // 2
+accidentalValue = 2 // ReferenceError
+```
+
+ESM 自动使用严格模式。示例中如果找不到 `accidentalValue` 这个名字，执行到赋值语句时就会抛出 `ReferenceError`，也不会创建 `globalThis.accidentalValue`。如果错误没有被捕获，这次模块求值会失败，后续语句也不会执行。要显式写入全局对象，可以写 `globalThis.accidentalValue = 2`。
+
+两种模块的顶层声明都有各自的初始化时机。执行到声明前，`var` 的值是 `undefined`，读取 `let` 或 `const` 会抛出 `ReferenceError`，普通的 `function` 声明可以提前调用。
+
+### `this`指向问题
+
+- **模块顶层**。ES Module 的模块作用域规定顶层 `this` 为 `undefined`。
+- **顶层声明的普通函数**。ES Module 自动使用严格模式，所以直接调用 `fn()` 时，函数里的 `this` 是 `undefined`。通过 `obj.fn()` 调用时，`this` 是 `obj`。
+- **顶层定义的箭头函数**。它沿用模块顶层的 `this`，所以即使写成 `obj.arrow()`，函数里的 `this` 仍是 `undefined`。
+
+```js
+// this-demo.mjs
+function fn() {
+  return this
+}
+
+const arrow = () => this
+const obj = { fn, arrow }
+
+console.log(this) // undefined
+console.log(fn()) // undefined
+console.log(obj.fn() === obj) // true
+console.log(obj.arrow()) // undefined
+```
+
 
 
 
