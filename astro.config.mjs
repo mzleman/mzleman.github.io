@@ -5,6 +5,11 @@ import { unified } from '@astrojs/markdown-remark';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://mzleman.github.io',
+	redirects: {
+		'/blog/nodejs-buffer': '/blog/nodejs/topics/buffer',
+		'/blog/nodejs-event-loop': '/blog/nodejs/topics/event-loop',
+		'/blog/nodejs-modules': '/blog/nodejs/topics/modules',
+	},
 	devToolbar: {
 		enabled: false,
 	},

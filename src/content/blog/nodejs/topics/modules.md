@@ -1,11 +1,5 @@
 ---
-title: Node.js 模块化
 description: Package Scope、语法嗅探、CommonJS、ES Module、exports 解析，以及 ESM 与 CJS 的互操作和双包陷阱。
-date: 2026-11-18
-tags:
-  - nodejs
-  - javascript
-draft: false
 ---
 ## Package Scope
 
@@ -839,13 +833,13 @@ console.log(arrow() === this) // true
 
 文件路径：先尝试`LOAD_AS_FILE`，如果失败，则执行`LOAD_AS_DIRECTORY`
 
-![LOAD_AS_FILE：路径带扩展名就匹配该文件，否则依次尝试 .js、.json、.node](./assets/image-20261113182338204.png)
+![LOAD_AS_FILE：路径带扩展名就匹配该文件，否则依次尝试 .js、.json、.node](./assets/modules/image-20261113182338204.png)
 
-![LOAD_AS_DIRECTORY：先看 package.json 的 main，否则尝试 index.js、index.json、index.node](./assets/image-20261113182437686.png)
+![LOAD_AS_DIRECTORY：先看 package.json 的 main，否则尝试 index.js、index.json、index.node](./assets/modules/image-20261113182437686.png)
 
 包路径：先找到package，再进一步解析。
 
-![LOAD_NODE_MODULES：向上查找 node_modules，再按 exports 或文件、目录解析](./assets/image-20261113183018101.png)
+![LOAD_NODE_MODULES：向上查找 node_modules，再按 exports 或文件、目录解析](./assets/modules/image-20261113183018101.png)
 
 
 
@@ -1255,7 +1249,7 @@ Node 源码把一次模块加载抽象成 `ModuleJob`，把交给 V8 的模块�
 
 3. 裸标识符的解析过程：
 
-![裸标识符的解析过程](./assets/esm-parse-module.png)
+![裸标识符的解析过程](./assets/modules/esm-parse-module.png)
 
 
 
@@ -1981,7 +1975,7 @@ node --conditions=development --conditions=custom app.js
 
 5. 得到目标路径后，进入目标路径解析流程。
 
-![exports 解析：先匹配子路径，再按 Value 的类型继续](./assets/1794991921121.png)
+![exports 解析：先匹配子路径，再按 Value 的类型继续](./assets/modules/1794991921121.png)
 
 **最终记住三个核心：**
 

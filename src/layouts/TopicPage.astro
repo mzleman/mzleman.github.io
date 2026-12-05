@@ -1,0 +1,101 @@
+---
+import BaseLayout from './BaseLayout.astro';
+
+export interface TopicLink {
+	id: string;
+	title: string;
+	description: string;
+	href: string;
+}
+
+interface Props {
+	title: string;
+	description: string;
+	topics: TopicLink[];
+}
+
+const { title, description, topics } = Astro.props;
+---
+
+<BaseLayout title={title} description={description}>
+	<div class="directory">
+		<nav class="breadcrumb" aria-label="面包屑">
+			<a href="/">首页</a>
+			<span class="breadcrumb__sep" aria-hidden="true">/</span>
+			<span class="breadcrumb__current" aria-current="page">{title}</span>
+		</nav>
+		<header class="article-header">
+			<h1>{title}</h1>
+		</header>
+		<nav aria-label="Topic 目录">
+			<ul class="topics">
+				{topics.map((topic) => (
+					<li id={topic.id}>
+						<a href={topic.href}>
+							<strong>{topic.title}</strong>
+							<span class="topics__description">{topic.description}</span>
+							<span class="topics__arrow" aria-hidden="true">→</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</nav>
+	</div>
+</BaseLayout>
+
+<style>
+	.directory {
+		max-width: 44rem;
+		margin-inline: auto;
+	}
+
+	.topics {
+		display: grid;
+		gap: 0.8rem;
+		margin: 1.5rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.topics li {
+		scroll-margin-top: 4.5rem;
+	}
+
+	.topics a {
+		position: relative;
+		display: block;
+		border: 1px solid var(--line);
+		border-radius: 0.8rem;
+		padding: 0.85rem 3rem 0.85rem 1rem;
+		background: var(--bg-subtle);
+		color: var(--ink);
+		text-decoration: none;
+	}
+
+	.topics strong {
+		display: block;
+		font-size: 1.13rem;
+	}
+
+	.topics__description {
+		display: block;
+		margin-top: 0.2rem;
+		color: var(--muted);
+		font-size: 0.88rem;
+	}
+
+	.topics__arrow {
+		position: absolute;
+		inset: 50% 1rem auto auto;
+		color: var(--accent);
+		transform: translateY(-50%);
+	}
+
+	.topics a:hover {
+		border-color: var(--accent);
+	}
+
+	.topics a:hover strong {
+		color: var(--accent);
+	}
+</style>

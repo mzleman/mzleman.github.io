@@ -1,11 +1,5 @@
 ---
-title: ArrayBuffer、TypedArray、Buffer
 description: Node.js 中的二进制数据视图、Buffer 创建与读写、内存池与回收，以及两个 Worker 共享内存的示例。
-date: 2026-12-05
-tags:
-  - nodejs
-  - javascript
-draft: false
 ---
 
 ## 底层内存与视图

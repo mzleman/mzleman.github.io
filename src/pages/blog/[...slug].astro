@@ -1,49 +1,94 @@
 ---
-import { getCollection, render } from 'astro:content';
-import Outline from '../../components/Outline.astro';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import MarkdownArticle from '../../layouts/MarkdownArticle.astro';
+import ModuleIndex from '../../layouts/ModuleIndex.astro';
+import TopicPage, { type TopicLink } from '../../layouts/TopicPage.astro';
+
+type Post = CollectionEntry<'blog'>;
+type Module = CollectionEntry<'blogModules'>;
+type Topic = CollectionEntry<'blogTopics'>;
+type Parent = { title: string; href: string };
+
+type Props =
+	| { entry: Post; modules?: Module[] }
+	| { entry: Post; topics: TopicLink[] }
+	| { entry: Module; parent: Parent }
+	| { entry: Topic; parent: Parent; topicTitle: string };
 
 export async function getStaticPaths() {
-	const posts = await getCollection('blog', ({ data }) => !data.draft);
-	return posts.map((post) => ({
-		params: { slug: post.id },
-		props: { post },
-	}));
+	const [posts, modules, localTopics] = await Promise.all([
+		getCollection('blog', ({ data }) => !data.draft),
+		getCollection('blogModules', ({ data }) => !data.draft),
+		getCollection('blogTopics'),
+	]);
+	const postsById = new Map(posts.map((post) => [post.id, post]));
+	const topicsById = new Map(localTopics.map((topic) => [topic.id, topic]));
+	const modulesByPost = new Map<string, Module[]>();
+
+	for (const module of modules) {
+		const hubId = module.id.split('/modules/')[0];
+		const group = modulesByPost.get(hubId) ?? [];
+		group.push(module);
+		modulesByPost.set(hubId, group);
+	}
+
+	const paths: { params: { slug: string }; props: Props }[] = [];
+	for (const entry of posts) {
+		const parent = { title: entry.data.title, href: `/blog/${entry.id}` };
+		if (entry.data.layout === 'topic-page') {
+			const topics = entry.data.topics.map(({ id, title, post }): TopicLink => {
+				if (post) {
+					const target = postsById.get(post);
+					if (!target) throw new Error(`Topic "${id}" in "${entry.id}" refers to an unpublished or missing post "${post}".`);
+					return { id, title, description: target.data.description, href: `/blog/${target.id}` };
+				}
+
+				const target = topicsById.get(`${entry.id}/topics/${id}`);
+				if (!target) throw new Error(`Missing Markdown for topic "${id}" in "${entry.id}".`);
+				paths.push({ params: { slug: target.id }, props: { entry: target, parent, topicTitle: title } });
+				return { id, title, description: target.data.description, href: `/blog/${target.id}` };
+			});
+			paths.push({ params: { slug: entry.id }, props: { entry, topics } });
+			continue;
+		}
+
+		const group = entry.data.layout === 'module-index'
+			? (modulesByPost.get(entry.id) ?? []).sort((a, b) => a.data.order - b.data.order || a.id.localeCompare(b.id))
+			: undefined;
+
+		paths.push({ params: { slug: entry.id }, props: { entry, modules: group } });
+		for (const module of group ?? []) {
+			paths.push({
+				params: { slug: module.id },
+				props: { entry: module, parent },
+			});
+		}
+	}
+	return paths;
 }
 
-const { post } = Astro.props;
-const { Content, headings } = await render(post);
-const showOutline = headings.some((heading) => heading.depth === 2 || heading.depth === 3);
-const dateFormat = new Intl.DateTimeFormat('zh-CN', {
-	year: 'numeric',
-	month: 'long',
-	day: 'numeric',
-});
+const props = Astro.props;
+const { entry } = props;
+const { Content, headings } = await render(entry);
+const title = 'topicTitle' in props ? props.topicTitle : props.entry.data.title;
+const { description } = entry.data;
 ---
 
-<BaseLayout title={post.data.title} description={post.data.description} wide>
-	<div class:list={['reading', { 'reading--with-outline': showOutline }]}>
-		{showOutline && <Outline headings={headings} />}
-		<div class="reading__main">
-			<nav class="breadcrumb" aria-label="面包屑">
-				<a href="/">首页</a>
-				<span class="breadcrumb__sep" aria-hidden="true">/</span>
-				<span class="breadcrumb__current" aria-current="page">{post.data.title}</span>
-			</nav>
-			<header class="article-header">
-				<h1>{post.data.title}</h1>
-				<p class="meta">
-					<time datetime={post.data.date.toISOString()}>{dateFormat.format(post.data.date)}</time>
-					{post.data.tags.length > 0 && ` · ${post.data.tags.join(' / ')}`}
-				</p>
-			</header>
-			<article class="prose">
-				<Content />
-			</article>
-		</div>
-	</div>
-</BaseLayout>
-
-<script>
-	import '../../scripts/image-lightbox.ts';
-</script>
+{'modules' in props && props.modules ? (
+	<ModuleIndex title={title} description={description} modules={props.modules}>
+		{entry.body?.trim() && <Content />}
+	</ModuleIndex>
+) : 'topics' in props ? (
+	<TopicPage title={title} description={description} topics={props.topics} />
+) : (
+	<MarkdownArticle
+		title={title}
+		description={description}
+		headings={headings}
+		date={entry.collection === 'blog' ? entry.data.date : undefined}
+		tags={entry.collection === 'blog' ? entry.data.tags : undefined}
+		parent={'parent' in props ? props.parent : undefined}
+	>
+		<Content />
+	</MarkdownArticle>
+)}

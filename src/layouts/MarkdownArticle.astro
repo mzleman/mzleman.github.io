@@ -1,0 +1,70 @@
+---
+import type { MarkdownHeading } from 'astro';
+import Outline from '../components/Outline.astro';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+	title: string;
+	description: string;
+	headings: MarkdownHeading[];
+	date?: Date;
+	tags?: string[];
+	parent?: { title: string; href: string };
+}
+
+const { title, description, headings, date, tags = [], parent } = Astro.props;
+const showOutline = headings.some(({ depth }) => depth === 2 || depth === 3);
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+	year: 'numeric',
+	month: 'long',
+	day: 'numeric',
+});
+---
+
+<BaseLayout title={title} description={description} wide>
+	<div class:list={['reading', { 'reading--with-outline': showOutline }]}>
+		{showOutline && <Outline headings={headings} />}
+		<div class="reading__main">
+			<nav class="breadcrumb" aria-label="面包屑">
+				<a href="/">首页</a>
+				<span class="breadcrumb__sep" aria-hidden="true">/</span>
+				{parent && (
+					<>
+						<a href={parent.href}>{parent.title}</a>
+						<span class="breadcrumb__sep" aria-hidden="true">/</span>
+					</>
+				)}
+				<span class="breadcrumb__current" aria-current="page">{title}</span>
+			</nav>
+			<header class="article-header">
+				<h1>{title}</h1>
+				{date && (
+					<p class="meta">
+						<time datetime={date.toISOString()}>{dateFormat.format(date)}</time>
+						{tags.length > 0 && ` · ${tags.join(' / ')}`}
+					</p>
+				)}
+			</header>
+			<article class="prose">
+				<slot />
+			</article>
+			{parent && <p class="article-return"><a href={parent.href}>← 返回 {parent.title}</a></p>}
+		</div>
+	</div>
+</BaseLayout>
+
+<style>
+	.article-return {
+		border-top: 1px solid var(--line);
+		margin-top: 2.5rem;
+		padding-top: 1rem;
+	}
+
+	.article-return a {
+		color: var(--accent);
+	}
+</style>
+
+<script>
+	import '../scripts/image-lightbox.ts';
+</script>
