@@ -477,11 +477,191 @@ try {
 
 ### 事件模块 `node:events`
 
-认识模块导出的 `EventEmitter` 类。练习 `on()`、`once()`、`off()`、`emit()`，再用模块的 `once()` 等待一次事件。
+`node:events` 提供 `EventEmitter` 类，用来注册监听器和触发事件。事件名可以是字符串或 `Symbol`。 [Node.js Events 文档](https://nodejs.org/api/events.html)
+
+#### `EventEmitter` 实例方法
+
+| 方法 | 作用 |
+| --- | --- |
+| `on(name, fn)` | 注册监听器，每次触发事件时都执行 |
+| `once(name, fn)` | 注册一次性监听器，执行前自动移除 |
+| `off(name, fn)` | 用同一个函数引用移除一次注册 |
+| `emit(name, ...args)` | 触发事件，把参数传给监听器。有监听器时返回 `true`，普通事件没有监听器时返回 `false` |
+| `listenerCount(name)` | 获取指定事件的监听器数量 |
+
+`emit()` 同步调用监听器，默认按注册顺序执行。监听器的返回值会被忽略，`async` 监听器返回的 Promise 也不会被等待。 [同步调用监听器](https://nodejs.org/api/events.html#asynchronous-vs-synchronous)
+
+示例可分别保存为 `.mjs` 文件运行。
+
+```js
+import { EventEmitter } from 'node:events'
+
+const emitter = new EventEmitter()
+
+function showProgress(completed, total) {
+  console.log(`进度 ${completed}/${total}`)
+}
+
+emitter.on('progress', showProgress)
+emitter.once('progress', () => console.log('收到首次进度'))
+
+console.log('触发前')
+emitter.emit('progress', 1, 3)
+console.log('触发后')
+emitter.emit('progress', 2, 3) // 进度 2/3
+
+emitter.off('progress', showProgress)
+console.log(emitter.emit('progress', 3, 3)) // false
+```
+
+```text
+触发前
+进度 1/3
+收到首次进度
+触发后
+进度 2/3
+false
+```
+
+#### `'error'` 事件
+
+调用 `emit('error', error)` 时，有监听器就把错误对象传给监听器。没有监听器时，`emit()` 会同步抛出异常。异常未被捕获时，进程会退出。 [错误事件](https://nodejs.org/api/events.html#error-events)
+
+```js
+import { EventEmitter } from 'node:events'
+
+const job = new EventEmitter()
+const error = new Error('任务失败')
+
+try {
+  job.emit('error', error)
+} catch (error) {
+  console.log('捕获异常', error.message) // 捕获异常 任务失败
+}
+
+job.on('error', error => console.log('收到错误', error.message))
+job.emit('error', error) // 收到错误 任务失败
+```
+
+#### `events.once()`
+
+从 `node:events` 导入的 `once(emitter, name)` 返回一个 Promise，调用时就开始监听。**`once(job, 'done')` 的意思是：从现在开始等一次 `'done'`，如果先收到 `'error'`，就结束这次等待。** [模块的 `once()`](https://nodejs.org/api/events.html#eventsonceemitter-name-options)
+
+- `'done'` 先到，`await` 得到 `'done'` 的参数数组。
+- `'error'` 先到，Promise 以错误对象为原因被拒绝，`await` 抛出这个对象。即使另外的回调处理了错误，这次等待也已经结束。任务仍然可以继续执行，之后仍然可以发出 `'done'`。
+
+如果直接用 `once(job, 'error')`，`'error'` 就是目标事件，`await` 得到 `[error]`。实例方法 `job.once('done', callback)` 只在下次 `'done'` 触发时调用一次 `callback`，中途的 `'error'` 由错误监听器单独处理。
+
+如果两个事件可能连续触发，先调用两次 `once()`，再一起 `await`。先等完 `'ready'` 再注册 `'done'`，可能错过已经触发的 `'done'`。 [等待多个事件](https://nodejs.org/api/events.html#caveats-when-awaiting-multiple-events)
+
+```js
+import { EventEmitter, once } from 'node:events'
+
+const job = new EventEmitter()
+const ready = once(job, 'ready')
+const done = once(job, 'done')
+
+job.emit('ready', 'job-1')
+job.emit('done', 'job-1', 3)
+
+const [[startedId], [finishedId, count]] = await Promise.all([ready, done])
+console.log('已开始', startedId) // 已开始 job-1
+console.log('已完成', finishedId, count) // 已完成 job-1 3
+```
+
+##### 等待期间收到 `'error'`
+
+```js
+import { EventEmitter, once } from 'node:events'
+
+const job = new EventEmitter()
+const done = once(job, 'done')
+
+job.emit('error', new Error('读取文件失败'))
+
+try {
+  await done
+} catch (error) {
+  console.log(error.message) // 读取文件失败
+}
+```
+
+这里 `emit()` 正常返回，因为 `once(job, 'done')` 同时注册了 `'error'` 监听器。`catch` 捕获的是 `await done` 抛出的错误对象。
+
+#### `events.on()`
+
+从 `node:events` 导入的 `on(emitter, name, options)` 返回异步迭代器。调用 `on()` 时就开始监听，`for await...of` 每次取出一个事件的参数数组。`close: ['done']` 指定结束事件。收到 `'done'` 后，迭代器会读完已收到的事件，结束循环并移除自己注册的监听器。 [模块的 `on()`](https://nodejs.org/api/events.html#eventsonemitter-eventname-options)
+
+```js
+import { EventEmitter, on } from 'node:events'
+
+const job = new EventEmitter()
+const updates = on(job, 'progress', { close: ['done'] })
+
+job.emit('progress', 1, 2)
+job.emit('progress', 2, 2)
+job.emit('done')
+
+for await (const [completed, total] of updates) {
+  console.log(`进度 ${completed}/${total}`) // 依次输出 进度 1/2、进度 2/2
+}
+
+console.log(job.listenerCount('progress')) // 0
+```
 
 ### 路径模块 `node:path`
 
-用 `join()` 拼接路径、用 `resolve()` 得到绝对路径。再看 `dirname()`、`basename()` 和 `extname()` 如何取出路径的各部分。
+`node:path` 用来拼接、拆解和转换文件路径。它处理的是路径字符串，调用这些方法时不会访问文件系统，所以路径指向的文件可以不存在。 [Node.js Path 文档](https://nodejs.org/api/path.html)
+
+#### 拼接路径和生成绝对路径
+
+- `path.join(...parts)` 从左到右拼接路径，再处理 `.`、`..` 和重复的分隔符。第一个路径片段是相对路径时，结果通常也是相对路径。
+- `path.resolve(...parts)` 返回绝对路径。按 POSIX 路径规则，从右向左找到第一个以 `/` 开头的片段后，就以它为起点，忽略它左边的片段。所有片段都是相对路径时，以 `process.cwd()` 为起点。 [Node.js `resolve()` 文档](https://nodejs.org/api/path.html#pathresolvepaths)
+
+```js
+import path from 'node:path/posix'
+
+console.log(path.join('src', '..', 'data', 'config.json')) // data/config.json
+console.log(path.join('/app', '/data', 'config.json'))   // /app/data/config.json
+console.log(path.resolve('/app', '/data', 'config.json')) // /data/config.json
+```
+
+`resolve('config.json')` 以进程当前的工作目录为起点。如果配置文件就在当前 ES 模块旁边，可以用 `path.join(import.meta.dirname, 'config.json')`。 [Node.js `import.meta.dirname` 文档](https://nodejs.org/api/esm.html#importmetadirname)
+
+#### 拆解路径
+
+以下结果以 `/app/logs/server.log` 为例。
+
+| API | 结果 |
+| --- | --- |
+| `path.dirname(file)` | `/app/logs` |
+| `path.basename(file)` | `server.log` |
+| `path.basename(file, '.log')` | `server` |
+| `path.extname(file)` | `.log`，包含点 |
+| `path.parse(file)` | `{ root: '/', dir: '/app/logs', base: 'server.log', name: 'server', ext: '.log' }` |
+| `path.format(parts)` | 把 `parse()` 返回的对象重新拼成路径 |
+
+`extname()` 只取最后一段扩展名，所以 `archive.tar.gz` 得到 `.gz`。`.env` 只有开头的点，结果是空字符串。 [Node.js `extname()` 文档](https://nodejs.org/api/path.html#pathextnamepath)
+
+#### 相对路径和路径判断
+
+| API | 作用 | 示例 |
+| --- | --- | --- |
+| `path.relative(from, to)` | 计算从 `from` 到 `to` 的相对路径 | `path.relative('/app/src', '/app/data/config.json')` → `../data/config.json` |
+| `path.normalize(file)` | 处理路径中的 `.`、`..` 和重复分隔符 | `path.normalize('src//../data/./config.json')` → `data/config.json` |
+| `path.isAbsolute(file)` | 判断字符串是否表示绝对路径 | `path.isAbsolute('/app/config.json')` → `true` |
+
+#### Windows 和 POSIX 路径
+
+默认导入的 `node:path` 使用当前系统的路径规则。上面的输出按 POSIX 规则书写，在任意系统上都可以用 `path.posix` 得到相同结果。处理 Windows 路径时可以显式使用 `path.win32`。 [Windows 与 POSIX 路径规则](https://nodejs.org/api/path.html#windows-vs-posix)
+
+```js
+import path from 'node:path'
+
+const file = 'C:\\app\\logs\\server.log'
+console.log(path.win32.basename(file)) // server.log
+console.log(path.posix.basename(file)) // C:\app\logs\server.log
+```
 
 ### 文件系统模块 `node:fs`
 
