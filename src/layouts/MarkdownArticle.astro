@@ -13,7 +13,8 @@ interface Props {
 }
 
 const { title, description, headings, date, tags = [], parent } = Astro.props;
-const showOutline = headings.some(({ depth }) => depth === 2 || depth === 3);
+const outlineHeadings = headings.filter(({ depth }) => depth >= 2 && depth <= 4);
+const showOutline = outlineHeadings.length > 0;
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
 	year: 'numeric',
 	month: 'long',
@@ -23,7 +24,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', {
 
 <BaseLayout title={title} description={description} wide>
 	<div class:list={['reading', { 'reading--with-outline': showOutline }]}>
-		{showOutline && <Outline headings={headings} />}
+		{showOutline && <Outline headings={outlineHeadings} />}
 		<div class="reading__main">
 			<nav class="breadcrumb" aria-label="面包屑">
 				<a href="/">首页</a>

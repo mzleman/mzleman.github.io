@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="464" viewBox="0 0 1160 464" role="img" aria-labelledby="title desc">
+  <title id="title">第三块读取失败时的调用栈</title>
+  <desc id="desc">前两块已交付。第三块的异步读取回调调用 destroy(err)，同步设置 destroyed 并调用 _destroy。默认实现同步调用完成回调，设置 closed，并安排 emitErrorCloseNT。下一条横轴中先设置 errorEmitted 并派发 error，再设置 closeEmitted 并派发 close。readableEnded 保持 false。</desc>
+  <defs>
+    <marker id="time-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#365345"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #243028; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; }
+    .heading { font-size: 22px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 650; }
+    .small { font-size: 16px; }
+    .muted { fill: #625b53; }
+    .rust { fill: #9a3412; }
+    .panel { fill: #fffdf9; stroke: #dfd7c9; }
+    .time { fill: none; stroke: #365345; stroke-width: 2.5; marker-end: url(#time-arrow); }
+    .state, .event { fill: #365345; stroke: #fffdf9; stroke-width: 2; }
+  </style>
+
+  <rect width="1160" height="464" rx="20" fill="#f3efe7"/>
+  <text x="30" y="42" font-size="27" font-weight="700">读取第 3 块时失败</text>
+  <rect x="831" y="29" width="13" height="13" rx="1" fill="#365345"/>
+  <text x="855" y="42" class="small muted">状态变更</text>
+  <circle cx="980" cy="35.5" r="6" fill="#365345"/>
+  <text x="996" y="42" class="small muted">派发事件</text>
+  <text x="30" y="77" class="small muted">前两块已交付</text>
+
+  <rect x="24" y="98" width="1112" height="153" rx="14" class="panel"/>
+  <text x="44" y="130" class="heading">异步取数回调</text>
+  <text x="230" y="129" class="mono label rust">destroy(err)</text>
+  <text x="474" y="163" text-anchor="middle" class="mono small">_destroy(err, cb)</text>
+  <text x="733" y="163" text-anchor="middle" class="mono small">onDestroy(err)</text>
+  <path d="M53 176 H1103" class="time"/>
+  <rect x="257" y="169" width="14" height="14" rx="1" class="state"/>
+  <rect x="726" y="169" width="14" height="14" rx="1" class="state"/>
+  <path d="M1018 168 L1026 176 L1018 184 L1010 176 Z" fill="#9a3412" stroke="#fffdf9" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text x="264" y="205" class="mono small">destroyed = true · errored = err</text>
+    <text x="264" y="230" class="mono small muted">readableAborted = true</text>
+    <text x="474" y="231" class="small muted">默认实现同步调用 cb</text>
+    <text x="733" y="205" class="mono small">closed = true</text>
+    <text x="1018" y="205" class="small rust">安排错误与关闭回调</text>
+  </g>
+
+  <path d="M52 257 V287" class="time"/>
+  <text x="70" y="278" class="mono small">onDestroy(err) → process.nextTick(emitErrorCloseNT)</text>
+
+  <rect x="24" y="298" width="1112" height="105" rx="14" class="panel"/>
+  <text x="44" y="331" class="mono heading">emitErrorCloseNT()</text>
+  <text x="296" y="330" class="small muted">同一个回调内先通知错误，再通知关闭</text>
+  <path d="M53 355 H1103" class="time"/>
+  <rect x="235" y="348" width="14" height="14" rx="1" class="state"/>
+  <circle cx="442" cy="355" r="7" class="event"/>
+  <rect x="700" y="348" width="14" height="14" rx="1" class="state"/>
+  <circle cx="924" cy="355" r="7" class="event"/>
+  <g text-anchor="middle">
+    <text x="242" y="385" class="mono small">errorEmitted = true</text>
+    <text x="442" y="385" class="mono label rust">'error'</text>
+    <text x="707" y="385" class="mono small">closeEmitted = true</text>
+    <text x="924" y="385" class="mono label">'close'</text>
+  </g>
+
+  <text x="30" y="440" class="mono label">readableEnded = false</text>
+  <text x="294" y="440" class="small muted">读取在 EOF 之前中止，整条路径没有 'end' 事件</text>
+</svg>
