@@ -6,7 +6,8 @@ import { unified } from '@astrojs/markdown-remark';
 export default defineConfig({
 	site: 'https://mzleman.github.io',
 	redirects: {
-		'/blog/nodejs-buffer': '/blog/nodejs/topics/buffer',
+		'/blog/nodejs-buffer': '/blog/nodejs-apis/modules/buffer',
+		'/blog/nodejs/topics/buffer': '/blog/nodejs-apis/modules/buffer',
 		'/blog/nodejs-event-loop': '/blog/nodejs/topics/event-loop',
 		'/blog/nodejs-modules': '/blog/nodejs/topics/modules',
 	},

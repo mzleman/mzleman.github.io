@@ -63,7 +63,7 @@ Astro 和编辑器预览都能找到 `./assets/...`。下面这张就是按这�
 
 ## Topic 目录
 
-Topic 目录列出各主题的标题、摘要和链接。点击后进入对应阅读页。[Node.js 学习笔记](/blog/nodejs)
+Topic 目录列出各主题的标题、摘要和链接。点击后进入对应阅读页。[Node.js One Page](/blog/nodejs)
 
 在入口 `index.md` 的文件头保留 `title`、`description` 和 `date`，再加上这两项。
 
