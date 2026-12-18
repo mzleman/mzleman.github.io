@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="755" viewBox="0 0 1160 755" role="img" aria-labelledby="title desc">
+  <title id="title">计数流正常读完的调用栈</title>
+  <desc id="desc">三条横轴分别对应 resume_、endReadableNT 和 emitCloseNT 的 nextTick 回调。resume_ 先通过 read(0) 推入第一块，然后在 flow 的前三次 read 中推入第二、第三块和 null。第三次 read 确认 EOF 和空缓冲区、调用 endReadable 安排结束回调，再派发最后一次 data。结束回调设置 endEmitted，派发 end，再调用 destroy。destroy 同步设置 destroyed，默认的清理回调同步设置 closed 并安排 emitCloseNT。emitCloseNT 设置 closeEmitted 后派发 close。</desc>
+  <defs>
+    <marker id="time-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#365345"/>
+    </marker>
+    <marker id="push-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#9a3412"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; fill: #243028; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; }
+    .heading { font-size: 22px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 650; }
+    .small { font-size: 16px; }
+    .minor { font-size: 14px; }
+    .muted { fill: #625b53; }
+    .rust { fill: #9a3412; }
+    .panel { fill: #fffdf9; stroke: #dfd7c9; }
+    .lane { fill: #f5f7f2; stroke: #dfe6dc; }
+    .time { fill: none; stroke: #365345; stroke-width: 2.5; marker-end: url(#time-arrow); }
+    .push { fill: none; stroke: #9a3412; stroke-width: 2; marker-end: url(#push-arrow); }
+    .state { fill: #365345; stroke: #fffdf9; stroke-width: 2; }
+    .event { fill: #365345; stroke: #fffdf9; stroke-width: 2; }
+  </style>
+
+  <rect width="1160" height="755" rx="20" fill="#f3efe7"/>
+  <text x="30" y="42" font-size="27" font-weight="700">计数流正常读完</text>
+  <rect x="831" y="29" width="13" height="13" rx="1" fill="#365345"/>
+  <text x="855" y="42" class="small muted">状态变更</text>
+  <circle cx="980" cy="35.5" r="6" fill="#365345"/>
+  <text x="996" y="42" class="small muted">派发事件</text>
+  <text x="30" y="77" class="mono small muted">on('data') → resume() → process.nextTick(resume_)</text>
+  <text x="940" y="77" class="mono small muted">readable = true</text>
+
+  <!-- resume_ executes read(0) and then flow() in the same callback. -->
+  <rect x="24" y="98" width="1112" height="219" rx="14" class="panel"/>
+  <text x="44" y="130" class="mono heading">resume_()</text>
+  <text x="176" y="129" class="small muted">同一个 nextTick 回调</text>
+  <text x="44" y="163" class="small muted">启动读取</text>
+  <text x="227" y="163" class="mono label">flow(stream)</text>
+  <path d="M366 157 H1113" stroke="#aab9ab" stroke-width="1.5"/>
+
+  <rect x="42" y="176" width="177" height="125" rx="8" class="lane"/>
+  <rect x="227" y="176" width="208" height="125" rx="8" class="lane"/>
+  <rect x="443" y="176" width="179" height="125" rx="8" class="lane"/>
+  <rect x="630" y="176" width="368" height="125" rx="8" class="lane"/>
+  <rect x="1006" y="176" width="112" height="125" rx="8" class="lane"/>
+  <g class="mono minor" text-anchor="middle">
+    <text x="130" y="199">read(0) → _read()</text>
+    <text x="331" y="199">read() ① → _read()</text>
+    <text x="532" y="199">read() ② → _read()</text>
+    <text x="814" y="199">read() ③ → _read()</text>
+    <text x="1062" y="199">read() ④</text>
+  </g>
+  <path d="M52 251 H1103" class="time"/>
+
+  <g class="mono small rust" text-anchor="middle">
+    <text x="126" y="223">push(01)</text>
+    <text x="274" y="223">push(02)</text>
+    <text x="494" y="223">push(03)</text>
+    <text x="708" y="223">push(null)</text>
+  </g>
+  <path d="M126 229 V246" class="push"/>
+  <path d="M274 229 V246" class="push"/>
+  <path d="M494 229 V246" class="push"/>
+  <path d="M708 229 V246" class="push"/>
+  <rect x="315" y="244" width="14" height="14" rx="1" class="state"/>
+  <path d="M322 259 V277" stroke="#6c8c78" stroke-width="1.5"/>
+  <circle cx="386" cy="251" r="7" class="event"/>
+  <circle cx="568" cy="251" r="7" class="event"/>
+  <path d="M828 243 L836 251 L828 259 L820 251 Z" fill="#9a3412" stroke="#fffdf9" stroke-width="2"/>
+  <circle cx="961" cy="251" r="7" class="event"/>
+
+  <g text-anchor="middle">
+    <text x="130" y="278" class="small">01 入队</text>
+    <text x="386" y="279" class="mono small">'data' 01</text>
+    <text x="331" y="294" class="mono minor muted">readableDidRead = true</text>
+    <text x="568" y="279" class="mono small">'data' 02</text>
+    <text x="700" y="279" class="small rust">标记 EOF</text>
+    <text x="828" y="275" class="minor rust">缓冲已空</text>
+    <text x="828" y="293" class="mono minor rust">endReadable()</text>
+    <text x="959" y="279" class="mono small">'data' 03</text>
+    <text x="1062" y="277" class="mono small">null</text>
+    <text x="1062" y="294" class="minor muted">退出循环</text>
+  </g>
+
+  <path d="M52 324 V355" class="time"/>
+  <text x="70" y="345" class="mono small">endReadable() → process.nextTick(endReadableNT)</text>
+
+  <rect x="24" y="366" width="1112" height="195" rx="14" class="panel"/>
+  <text x="44" y="400" class="mono heading">endReadableNT()</text>
+  <text x="258" y="399" class="small muted">结束回调</text>
+  <rect x="500" y="416" width="613" height="128" rx="8" class="lane"/>
+  <text x="515" y="440" class="mono label">destroy()</text>
+  <text x="646" y="439" class="small muted">在 'end' 监听器返回后同步调用</text>
+  <path d="M53 473 H1103" class="time"/>
+  <g class="state">
+    <rect x="137" y="466" width="14" height="14" rx="1"/>
+    <rect x="573" y="466" width="14" height="14" rx="1"/>
+    <rect x="916" y="466" width="14" height="14" rx="1"/>
+  </g>
+  <circle cx="360" cy="473" r="7" class="event"/>
+  <path d="M1027 465 L1035 473 L1027 481 L1019 473 Z" fill="#9a3412" stroke="#fffdf9" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text x="144" y="506" class="mono small">endEmitted = true</text>
+    <text x="144" y="527" class="mono minor muted">readableEnded = true</text>
+    <text x="144" y="546" class="mono minor muted">readable = false</text>
+    <text x="360" y="506" class="mono label">'end'</text>
+    <text x="360" y="530" class="small muted">同步执行监听器</text>
+    <text x="580" y="505" class="mono small">destroyed = true</text>
+    <text x="762" y="462" class="mono small">_destroy()</text>
+    <text x="762" y="505" class="small muted">默认实现同步调用 cb</text>
+    <text x="914" y="462" class="mono small">onDestroy()</text>
+    <text x="922" y="505" class="mono small">closed = true</text>
+    <text x="1041" y="531" class="minor rust">安排关闭回调</text>
+  </g>
+
+  <path d="M52 567 V598" class="time"/>
+  <text x="70" y="589" class="mono small">onDestroy() → process.nextTick(emitCloseNT)</text>
+
+  <rect x="24" y="608" width="1112" height="124" rx="14" class="panel"/>
+  <text x="44" y="642" class="mono heading">emitCloseNT()</text>
+  <text x="231" y="642" class="small muted">关闭通知回调</text>
+  <path d="M53 675 H1103" class="time"/>
+  <rect x="321" y="668" width="14" height="14" rx="1" class="state"/>
+  <circle cx="796" cy="675" r="7" class="event"/>
+  <g text-anchor="middle">
+    <text x="328" y="706" class="mono small">closeEmitted = true</text>
+    <text x="796" y="706" class="mono label">'close'</text>
+  </g>
+</svg>

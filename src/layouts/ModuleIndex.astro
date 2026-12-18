@@ -1,0 +1,294 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+	title: string;
+	description: string;
+	modules: CollectionEntry<'blogModules'>[];
+}
+
+const { title, description, modules } = Astro.props;
+const puzzleDepths = [8, 6, 4, 2];
+---
+
+<BaseLayout title={title} description={description} wide>
+	<nav class="breadcrumb" aria-label="面包屑">
+		<a href="/">首页</a>
+		<span class="breadcrumb__sep" aria-hidden="true">/</span>
+		<span class="breadcrumb__current" aria-current="page">{title}</span>
+	</nav>
+
+	<section class="scene" aria-labelledby="module-index-title">
+		<header class="scene__header">
+			<h1 id="module-index-title">{title}</h1>
+			<p>{description}</p>
+			<div class="scene__intro prose"><slot /></div>
+		</header>
+
+		<nav aria-label="模块导航">
+			<ul class="modules">
+				{modules.map(({ id, data }, index) => (
+					<li class="module" style={`--delay: -${(index % 7) * 0.63}s`}>
+						<a class="module__link" href={`/blog/${id}`}>
+							<div class="module__stage">
+								<div class="module__float">
+									<div class="module__object">
+											{puzzleDepths.map((depth) => (
+												<span class="module__edge" style={`--depth: ${depth}px`} aria-hidden="true"></span>
+											))}
+										<strong class="module__face">{data.label}</strong>
+									</div>
+								</div>
+							</div>
+							<span class="module__description">{data.description}</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</nav>
+	</section>
+</BaseLayout>
+
+<style>
+	.scene {
+		--scene-bg-start: #fff;
+		--scene-bg-end: #f7f6f2;
+		--scene-text: #2e3431;
+		--scene-muted: #5e655f;
+		--accent: #526655;
+		--line: #e8e5df;
+		--puzzle-sage: #b5c4b3;
+		--puzzle-blue: #b2bfca;
+		--puzzle-lilac: #c4b7c9;
+		--puzzle-rose: #cbafa9;
+		--puzzle-sand: #ccbea3;
+		--puzzle-ink: #29322d;
+		--puzzle-highlight: #fff 28%;
+		--puzzle-edge: #45413e;
+		--puzzle-shadow: #49443a35;
+		--puzzle-focus: #45413e;
+		border: 1px solid var(--line);
+		border-radius: 1.4rem;
+		padding: clamp(1rem, 4vw, 3.5rem);
+		color: var(--scene-text);
+		background: linear-gradient(165deg, var(--scene-bg-start) 24%, var(--scene-bg-end));
+	}
+
+	:global([data-theme='dark']) .scene {
+		--scene-bg-start: #242925;
+		--scene-bg-end: #191c1a;
+		--scene-text: #f1f2ed;
+		--scene-muted: #b7bdb5;
+		--accent: #bacdb8;
+		--line: #414942;
+		--puzzle-sage: #53665a;
+		--puzzle-blue: #526473;
+		--puzzle-lilac: #65586d;
+		--puzzle-rose: #765c59;
+		--puzzle-sand: #6c624d;
+		--puzzle-ink: #fffaf4;
+		--puzzle-highlight: #f0f1ec 10%;
+		--puzzle-edge: #151b17;
+		--puzzle-shadow: #080b09a6;
+		--puzzle-focus: #e5e8de;
+	}
+
+	.scene__header {
+		margin-bottom: 2.1rem;
+	}
+
+	.scene__header h1 {
+		margin: 0;
+		font-size: clamp(2.4rem, 6vw, 5rem);
+		font-weight: 750;
+		line-height: 1.04;
+		letter-spacing: -0.055em;
+	}
+
+	.scene__header p {
+		margin: 0.85rem 0 0;
+		color: var(--scene-muted);
+		font-size: 1rem;
+	}
+
+	.scene__intro:empty {
+		display: none;
+	}
+
+	.modules {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 0.85rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.module {
+		--material: var(--puzzle-sage);
+		--tilt: -9deg;
+		min-width: 0;
+	}
+
+	.module:nth-child(5n + 2) { --material: var(--puzzle-blue); }
+	.module:nth-child(5n + 3) { --material: var(--puzzle-lilac); }
+	.module:nth-child(5n + 4) { --material: var(--puzzle-rose); }
+	.module:nth-child(5n + 5) { --material: var(--puzzle-sand); }
+	.module:nth-child(even) { --tilt: 7deg; }
+
+	.module__link {
+		container-type: inline-size;
+		display: block;
+		height: 100%;
+		border: 1px solid transparent;
+		border-radius: 0.9rem;
+		padding: 0.4rem 0.15rem 0.7rem;
+		color: var(--scene-text);
+		text-align: center;
+		text-decoration: none;
+		transition: background 240ms, border-color 240ms;
+	}
+
+	.module__stage {
+		position: relative;
+		display: grid;
+		height: 8.25rem;
+		place-items: center;
+		perspective: 29rem;
+		pointer-events: none;
+	}
+
+	.module__stage::before {
+		position: absolute;
+		right: 14%;
+		bottom: 0.45rem;
+		left: 10%;
+		height: 1.35rem;
+		border-radius: 50%;
+		background: radial-gradient(ellipse, var(--puzzle-shadow), transparent 73%);
+		content: '';
+	}
+
+	.module__float {
+		width: min(93%, 9.6rem);
+		animation: floating 5.5s var(--delay) ease-in-out infinite;
+		transform-style: preserve-3d;
+	}
+
+	.module__object {
+		--piece-outline: shape(
+			from 4% 20%,
+			hline to 33%,
+			curve to 35% 15% with 36% 20% / 37% 18%,
+			curve to 46% 1% with 28% 7% / 36% 1%,
+			curve to 57% 15% with 56% 1% / 64% 7%,
+			curve to 59% 20% with 55% 18% / 56% 20%,
+			hline to 83%,
+			curve to 87% 24% with 85% 20% / 87% 21%,
+			vline to 44%,
+			curve to 90% 46% with 87% 46% / 89% 48%,
+			curve to 99% 55% with 96% 40% / 99% 46%,
+			curve to 90% 64% with 99% 64% / 96% 70%,
+			curve to 87% 66% with 89% 62% / 87% 64%,
+			vline to 95%,
+			curve to 83% 99% with 87% 98% / 85% 99%,
+			hline to 60%,
+			curve to 58% 95% with 57% 99% / 56% 97%,
+			curve to 46% 81% with 65% 87% / 57% 81%,
+			curve to 34% 95% with 35% 81% / 27% 87%,
+			curve to 32% 99% with 36% 97% / 35% 99%,
+			hline to 4%,
+			curve to 0% 95% with 2% 99% / 0% 98%,
+			vline to 24%,
+			curve to 4% 20% with 0% 21% / 2% 20%,
+			close
+		);
+		position: relative;
+		height: 6.55rem;
+		transform: rotateX(31deg) rotateY(-19deg) rotateZ(var(--tilt));
+		transition: transform 300ms ease-out;
+	}
+
+	.module__face,
+	.module__edge {
+		position: absolute;
+		inset: 0;
+		clip-path: polygon(0 20%, 35% 20%, 33% 11%, 36% 4%, 46% 0, 56% 4%, 59% 11%, 57% 20%, 87% 20%, 87% 46%, 94% 43%, 99% 49%, 99% 61%, 94% 67%, 87% 64%, 87% 99%, 58% 99%, 59% 91%, 55% 84%, 46% 81%, 37% 84%, 33% 91%, 34% 99%, 0 99%);
+	}
+
+	@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+		.module__face,
+		.module__edge {
+			clip-path: var(--piece-outline);
+		}
+	}
+
+	.module__face {
+		display: grid;
+		place-items: center;
+		padding: 16% 13% 0 0;
+		background: linear-gradient(145deg, color-mix(in srgb, var(--material), var(--puzzle-highlight)), var(--material) 87%);
+		color: var(--puzzle-ink);
+		font: 650 clamp(0.55rem, 7.2cqi, 0.82rem) / 1.15 ui-monospace, SFMono-Regular, Consolas, monospace;
+		letter-spacing: -0.04em;
+		white-space: nowrap;
+	}
+
+	.module__edge {
+		background: color-mix(in srgb, var(--material), var(--puzzle-edge) 26%);
+		/* Paint the thickness in the face plane so the whole puzzle tilts as one layer. */
+		transform: translate(calc(var(--depth) * 0.5), var(--depth));
+	}
+
+	.module__description {
+		display: block;
+		color: var(--scene-muted);
+		font-size: 0.75rem;
+		line-height: 1.4;
+	}
+
+	.module__link:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--material), var(--puzzle-focus) 50%);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) {
+		.module__link:hover {
+			border-color: color-mix(in srgb, var(--material) 48%, transparent);
+			background: color-mix(in srgb, var(--material) 13%, transparent);
+		}
+
+		.module__link:hover .module__object {
+			transform: translateY(-0.5rem) translateZ(1.45rem) rotateX(8deg) rotateY(14deg) rotateZ(2deg);
+		}
+	}
+
+	.module__link:focus-visible .module__object {
+		transform: translateY(-0.5rem) translateZ(1.45rem) rotateX(8deg) rotateY(14deg) rotateZ(2deg);
+	}
+
+	@keyframes floating {
+		0%, 100% { transform: translateY(0.12rem); }
+		50% { transform: translateY(-0.45rem); }
+	}
+
+	@media (max-width: 66rem) {
+		.modules { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	}
+
+	@media (max-width: 45rem) {
+		.modules { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+	}
+
+	@media (max-width: 34rem) {
+		.modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.module__stage { height: 7.1rem; }
+		.module__object { height: 5.5rem; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.module__float { animation: none; }
+		.module__link, .module__object { transition: none; }
+	}
+</style>

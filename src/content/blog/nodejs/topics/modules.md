@@ -1,11 +1,5 @@
 ---
-title: Node.js 模块化
 description: Package Scope、语法嗅探、CommonJS、ES Module、exports 解析，以及 ESM 与 CJS 的互操作和双包陷阱。
-date: 2026-11-18
-tags:
-  - nodejs
-  - javascript
-draft: false
 ---
 ## Package Scope
 
@@ -78,42 +72,316 @@ Package Scope 主要影响 Node.js 对模块的解释和解析行为。
 
 **② 决定 `imports` 字段的查找范围**
 
-以 `#` 开头的包内部导入标识符，会在当前模块所属 Package Scope 的 `package.json` 中查找 `imports` 映射。
-
-例如：
-
-```
-{
-  "imports": {
-    "#utils": "./src/utils.js"
-  }
-}
-```
-
-在该 Scope 内的模块可以使用：
-
-```
-import utils from '#utils';
-```
-
-如果子目录有自己的 `package.json`，那么它就属于新的 Scope，查找 `imports` 时也会使用新的 `package.json`。
+写下 `import config from '#config'` 时，Node.js 根据**发起导入的文件**找到最近的 `package.json`，再查它的 `imports`。同一个 `#config` 可以在不同 Scope 中指向不同文件。如果当前 Scope 缺少这个映射，Node.js 会报 `ERR_PACKAGE_IMPORT_NOT_DEFINED`。
 
 **③ 参与包自引用（Self-referencing）**
 
-如果 `package.json` 定义了 `name` 和 `exports`，当前包内部的模块可以通过包名引用自身公开的入口：
+当前 Scope 的 `package.json` 声明了 `name` 和 `exports` 时，模块可以用这个包名导入 `exports` 中公开的入口。例如 `name` 是 `@scope-demo/toolkit`，`exports["."]` 指向 `./index.js`，那么 `import entry from '@scope-demo/toolkit'` 就会解析到这个 Scope 的 `index.js`。如果标识符中的包名和当前 Scope 的 `name` 不匹配，或者当前 Scope 没有 `exports`，Node.js 会按普通包名继续查找，例如在 `node_modules` 里查找已安装的包。[Node.js 的包自引用说明](https://nodejs.org/api/packages.html#self-referencing-a-package-using-its-name)
+
+#### 示例：同一个项目中的三个嵌套 Package Scope
+
+在一个空目录里创建下面这些文件。根目录、`worker/` 和 `worker/sandbox/` 各有一个 `package.json`，所以分别建立三个 Scope。这些文件可以直接用 Node.js 运行，无需安装依赖。
+
+```text
+scope-demo/
+├── package.json            # Scope A
+├── config.js
+├── index.js
+├── probe.js
+└── worker/
+    ├── package.json        # Scope B
+    ├── config.js
+    ├── index.js
+    ├── probe.js
+    └── sandbox/
+        ├── package.json    # Scope C
+        └── probe.js
+```
+
+`package.json`
 
 ```json
 {
-  "name": "my-package",
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js",
+    "#root-only": "./config.js"
+  },
   "exports": {
     ".": "./index.js"
   }
 }
 ```
 
-```js
-import something from 'my-package';
+`worker/package.json`
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js"
+  },
+  "exports": {
+    ".": "./index.js"
+  }
+}
 ```
+
+`worker/sandbox/package.json`
+
+```json
+{
+  "type": "module"
+}
+```
+
+四个目标模块各导出一个字符串，方便看出 Node.js 最终选中了哪个文件。按注释把每行放进对应的文件。
+
+```js
+// config.js
+export default 'root config';
+
+// index.js
+export default 'root entry';
+
+// worker/config.js
+export default 'worker config';
+
+// worker/index.js
+export default 'worker entry';
+```
+
+把下面这段代码原样放进三个 `probe.js`。这里用动态 `import()` 逐个尝试，某个标识符找不到时还能继续观察其他结果。
+
+```js
+for (const specifier of [
+  '#config',
+  '#root-only',
+  '@scope-demo/toolkit',
+  '@scope-demo/toolkit-worker',
+]) {
+  try {
+    const mod = await import(specifier);
+    console.log(`${specifier} -> ${mod.default}`);
+  } catch (error) {
+    console.log(`${specifier} -> ${error.code}`);
+  }
+}
+```
+
+从 `scope-demo/` 运行，三个脚本的输出如下。
+
+```console
+$ node probe.js
+#config -> root config
+#root-only -> root config
+@scope-demo/toolkit -> root entry
+@scope-demo/toolkit-worker -> ERR_MODULE_NOT_FOUND
+
+$ node worker/probe.js
+#config -> worker config
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+@scope-demo/toolkit -> ERR_MODULE_NOT_FOUND
+@scope-demo/toolkit-worker -> worker entry
+
+$ node worker/sandbox/probe.js
+#config -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+@scope-demo/toolkit -> ERR_MODULE_NOT_FOUND
+@scope-demo/toolkit-worker -> ERR_MODULE_NOT_FOUND
+```
+
+- **Scope A 和 B 都定义了 `#config`。** 两处都写 `./config.js`，但相对路径以**定义映射的 `package.json` 所在目录**为起点，因此加载的是各自的文件。B 缺少 `#root-only`，即使 A 有这个映射，B 也会报错。
+- **包自引用也从当前 Scope 开始。** A 可以通过 `@scope-demo/toolkit` 加载自己的入口，B 可以通过 `@scope-demo/toolkit-worker` 加载自己的入口。本例用普通包名查找另一方时找不到已安装的包，所以报 `ERR_MODULE_NOT_FOUND`。如果该包名能通过 `node_modules` 解析到，那次导入会按外部依赖解析。
+- **只有 `type` 的 `package.json` 也会建立新 Scope。** C 的 `probe.js` 仍按 ESM 运行，`imports` 和包自引用都只看 C 的配置。可以先把 `worker/sandbox/package.json` 临时改名，再重新跑 C 的脚本。它现在属于 B，输出会与 `worker/probe.js` 一致。
+
+[Node.js 的子路径导入说明](https://nodejs.org/api/packages.html#subpath-imports) · [ESM 解析算法](https://nodejs.org/api/esm.html#resolution-algorithm-specification)
+
+#### 变体一：包自引用与 `node_modules` 里的依赖同名
+
+在原示例里加一个 `worker/node_modules/@scope-demo/toolkit-worker/index.js`，内容为 `module.exports = 'dependency entry';`。然后创建 `worker/probe.cjs`，让它在 Scope B 中通过 CommonJS 加载这个名字。
+
+```js
+const entry = require('@scope-demo/toolkit-worker');
+console.log(entry.default);
+```
+
+```console
+$ node worker/probe.cjs
+worker entry
+```
+
+`require()` 先尝试包自引用，再查 `node_modules`。这里最近的 `worker/package.json` 声明了同名的 `name`，并通过 `exports["."]` 公开了 `worker/index.js`，因此会选中它。示例使用 Node.js 24，`require()` 可以加载这个同步的 ES 模块，`.default` 取出它的默认导出。[Node.js 的 CommonJS 解析顺序](https://nodejs.org/api/modules.html#all-together)
+
+再看子路径。假设 `worker/package.json` 的 `exports` 仍只公开 `"."`（包主入口），而 `worker/node_modules/@scope-demo/toolkit-worker/package.json` 公开了 `"./extra"`，比如映射到确实存在的 `./extra.cjs`。在 `worker/probe.cjs` 中执行下面这行。
+
+```js
+require('@scope-demo/toolkit-worker/extra');
+// Error [ERR_PACKAGE_PATH_NOT_EXPORTED]
+```
+
+Node.js 先用包名 `@scope-demo/toolkit-worker` 命中当前 Scope 的自引用，再用 **`worker/package.json` 自己的 `exports`** 解析 `./extra`。查不到这个子路径时，解析当场失败，同名依赖的 `exports` 不会被查阅。`ERR_PACKAGE_PATH_NOT_EXPORTED` 表示**包已经找到，请求的子路径未公开**。[Node.js 错误码说明](https://nodejs.org/api/errors.html#err_package_path_not_exported)
+
+#### 变体二：外层包公开 worker，worker 再加载外层包
+
+在消费项目里，`main.js` 通过 `@scope-demo/toolkit/worker` 加载 worker。worker 里的 `probe.js` 再执行 `require('@scope-demo/toolkit')`。
+
+```text
+consumer/
+├── package.json
+├── main.js
+└── node_modules/
+    └── @scope-demo/
+        └── toolkit/
+            ├── package.json    # Scope A
+            ├── index.js
+            └── worker/
+                ├── package.json # Scope B
+                └── probe.js
+```
+
+外层 `toolkit/package.json` 同时公开包主入口和 `./worker` 子路径。
+
+```json
+{
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./worker": "./worker/probe.js"
+  }
+}
+```
+
+本变体的 `toolkit/worker/package.json` 使用 CommonJS，让 `probe.js` 可以直接调用 `require()`。它仍然是一个独立的 Scope。
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "commonjs",
+  "exports": {
+    ".": "./probe.js"
+  }
+}
+```
+
+`consumer/package.json` 写成 `{"type":"module"}`，再按注释创建下面三个文件。
+
+```js
+// consumer/main.js
+import '@scope-demo/toolkit/worker';
+
+// toolkit/index.js
+export default 'root entry';
+
+// toolkit/worker/probe.js
+const toolkit = require('@scope-demo/toolkit');
+console.log(toolkit.default);
+```
+
+在 `consumer/` 中用 Node.js 24 运行：
+
+```console
+$ node main.js
+root entry
+```
+
+1. **`main.js` 导入 worker。** Node.js 在 `consumer/node_modules` 里找到 toolkit，读取它的 `exports["./worker"]`，然后执行 `worker/probe.js`。
+2. **`probe.js` 加载 toolkit。** 这次以 `probe.js` 为解析起点。最近的 `package.json` 属于 Scope B，包名是 `@scope-demo/toolkit-worker`，所以自引用未命中。Node.js 接着按普通包名向上查找 `node_modules`，在 `consumer/node_modules` 找到外层 toolkit，最后通过它的 `exports["."]` 加载 `index.js`。Node.js 24 可以用 `require()` 加载这个同步 ES 模块，`.default` 取出默认导出。
+
+外层的 `exports["./worker"]` 决定调用方如何进入 worker。进入后，worker 仍根据自己的文件位置解析导入。只要目录布局相同，直接在 `consumer/` 下运行 `node node_modules/@scope-demo/toolkit/worker/probe.js` 也会得到 `root entry`。[Node.js 子路径导出](https://nodejs.org/api/packages.html#subpath-exports) · [CommonJS 解析顺序](https://nodejs.org/api/modules.html#all-together)
+
+#### 变体三：外层 toolkit 和嵌套 worker 各自声明 `imports`
+
+沿用变体二的安装位置和入口。`main.js` 仍通过 `@scope-demo/toolkit/worker` 加载 worker。接下来，worker 通过 `#config` 读取自己的配置，也可以通过 `#toolkit-config` 读取外层 toolkit 公开的配置。
+
+```text
+consumer/
+├── package.json
+├── main.js
+└── node_modules/@scope-demo/toolkit/
+    ├── package.json          # Scope A
+    ├── config.js             # 公开的配置入口
+    ├── defaults.js
+    └── worker/
+        ├── package.json      # Scope B
+        ├── config.js
+        └── probe.js
+```
+
+`toolkit/package.json` 为外层 Scope 声明两个私有别名，并公开 `./worker` 和 `./config`。
+
+```json
+{
+  "name": "@scope-demo/toolkit",
+  "type": "module",
+  "imports": {
+    "#config": "./defaults.js",
+    "#root-only": "./defaults.js"
+  },
+  "exports": {
+    "./worker": "./worker/probe.js",
+    "./config": "./config.js"
+  }
+}
+```
+
+`toolkit/worker/package.json` 为 worker 声明自己的别名。`#config` 指向 worker 内的文件，`#toolkit-config` 指向外层包公开的子路径。
+
+```json
+{
+  "name": "@scope-demo/toolkit-worker",
+  "type": "module",
+  "imports": {
+    "#config": "./config.js",
+    "#toolkit-config": "@scope-demo/toolkit/config"
+  }
+}
+```
+
+`consumer/package.json` 写成 `{"type":"module"}`，再按注释创建下面的文件。
+
+```js
+// consumer/main.js
+import '@scope-demo/toolkit/worker';
+
+// toolkit/defaults.js
+export default 'toolkit config';
+
+// toolkit/config.js
+export { default } from '#config';
+
+// toolkit/worker/config.js
+export default 'worker config';
+
+// toolkit/worker/probe.js
+import localConfig from '#config';
+import toolkitConfig from '#toolkit-config';
+
+console.log('#config ->', localConfig);
+console.log('#toolkit-config ->', toolkitConfig);
+
+try {
+  await import('#root-only');
+} catch (error) {
+  console.log('#root-only ->', error.code);
+}
+```
+
+```console
+$ node main.js
+#config -> worker config
+#toolkit-config -> toolkit config
+#root-only -> ERR_PACKAGE_IMPORT_NOT_DEFINED
+```
+
+- 在 `worker/probe.js` 中，`#config` 读取 Scope B 的映射，命中 `worker/config.js`。
+- `#toolkit-config` 也先查 Scope B 的 `imports`。它映射到包子路径 `@scope-demo/toolkit/config`，再由外层 toolkit 的 `exports["./config"]` 找到 `toolkit/config.js`。这个文件里的 `#config` 读取的是 Scope A 的映射，因此返回 `defaults.js` 的值。
+- `#root-only` 只在 Scope A 声明。worker 执行到这条导入时用的是 Scope B，查不到就抛出 `ERR_PACKAGE_IMPORT_NOT_DEFINED`。
+
+[Node.js 的子路径导入说明](https://nodejs.org/api/packages.html#subpath-imports) · [ESM 解析算法](https://nodejs.org/api/esm.html#resolution-algorithm-specification)
 
 ### 4. Package Scope 与 npm package 的区别
 
@@ -417,8 +685,32 @@ Syntax Detection 是 Node.js 在模块类型不明确时，通过检查源代码
 
 
 
-### 基本语法
+### 模块上下文
+Node.js 执行 CommonJS 文件时，会把下面这些变量作为参数传给模块的包装函数。每个模块都可以直接使用它们，作用域在当前模块内。
 
+- `require(id)` 同步加载模块。可以传核心模块名（如 `node:fs`）、包名或本地文件路径。`require('./utils.cjs')` 从当前模块所在目录查找文件。
+- `module` 代表当前模块。其他文件用 `require()` 加载这个 CommonJS 模块时，拿到的是 `module.exports`。一开始 `exports` 指向同一个对象，可以用 `exports.foo = foo` 添加导出。要替换整个导出值，就给 `module.exports` 赋值。
+- `__filename` 是当前模块文件的绝对路径，`__dirname` 是它所在目录的绝对路径。
+
+```js
+// config.cjs
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+
+module.exports = function readConfig() {
+  return JSON.parse(readFileSync(join(__dirname, 'config.json'), 'utf8'))
+}
+```
+
+这里用 `__dirname` 找和脚本放在一起的 `config.json`。`process.cwd()` 取的是进程的当前工作目录，从不同目录启动 Node.js 时，它的值可能不同。
+
+`require` 本身是个函数，下面三个成员最常用。
+
+- `require.resolve(id)` 按 `require()` 的规则查找模块，只做解析。对文件模块，它返回解析后的绝对路径，例如 `require.resolve('./config.cjs')`。找不到模块时会抛出 `MODULE_NOT_FOUND`。
+- `require.cache` 是 CommonJS 的模块缓存。文件模块以解析后的绝对路径为键。加载过 `./config.cjs` 后，可以用 `require.cache[require.resolve('./config.cjs')]` 查看对应的模块对象。
+- `require.main` 指向程序入口的 CommonJS 模块对象。用 `require.main === module` 可以判断当前文件是否是入口。如果入口是 ES Module，`require.main` 就是 `undefined`。
+
+### 基本语法
 `require(id)` 同步加载一个模块，返回值是对方的 `module.exports`。`id` 可以是相对当前文件的路径、一个包名，或 `node:fs` 这种内置模块。相对路径相对的是当前文件，不是启动 Node 时的工作目录。
 
 **注意：** CommonJS 的 JS 文件不允许出现顶层 `await`，但可以通过 `import()` 动态导入 ESM。
@@ -453,19 +745,61 @@ module.exports = { b: 2 };
 
 只写 `exports = { b: 2 }` 也不会生效。`exports` 是参数，重新赋值只改了这个参数的指向，`module.exports` 仍是原来的空对象。
 
-`__filename` 是当前文件的绝对路径，`__dirname` 是它所在的目录。
 
-模块顶层的 `this` 指向一开始的那个 exports 对象。包装器调用这个函数时，把 `this` 设成了当时的 `module.exports`，所以刚进文件时 `this === exports`。之后如果执行了 `module.exports = ...`，`this` 和 `exports` 仍是旧对象，调用方拿到的是新值。
+### 变量声明、对未声明变量赋值
+
+CommonJS 文件的顶层是 Node.js 模块包装函数的函数体。顶层声明的名字自动留在当前模块内。其他模块通过 `require()` 读取的是 `module.exports`。
+
+- 顶层的 `var` 和 `function` 声明属于包装函数的作用域。写在顶层 `if` 块里的 `var` 也属于这个作用域。
+- `let` 和 `const` 属于所在的词法作用域。写在文件顶层时，整个模块都能访问。写在 `if` 等块里时，只有那个块及其内部能访问。
+- CommonJS中，对未声明的变量进行赋值存在特殊行为。例如`name = value` 是赋值，它会先查找已有的绑定，如果完全找不到这个名字，非严格模式下通常会创建 `globalThis.name`，严格模式下会抛出 `ReferenceError`。
+
 ```js
-console.log(this === exports); // true
+// scope.cjs
+if (true) {
+  var count = 1
+  let label = 'ready'
+}
 
-exports.a = 1;
-module.exports = { b: 2 };
+console.log(count) // 1
+console.log(typeof label) // 'undefined'，块外找不到 label
+console.log(Object.hasOwn(globalThis, 'count')) // false
 
-console.log(this.a); // 1
-console.log(this.b); // undefined
+accidentalValue = 2
+console.log(globalThis.accidentalValue) // 2
 ```
-文件里自己写的函数，`this` 按普通 JavaScript 的调用规则来。顶层的箭头函数没有自己的 `this`，沿用模块这一层，也就是那个 exports。
+
+把 `'use strict'` 加到文件开头后，示例中的 `accidentalValue = 2` 会抛出 `ReferenceError`。如果确实要写入全局对象，可以显式写 `globalThis.accidentalValue = 2`。
+
+### `this`指向问题
+
+- **模块顶层**。Node.js 调用模块包装函数时，把初始的 `module.exports` 对象作为 `this` 传进去。即使文件开头写了 `'use strict'`，顶层 `this` 仍然指向这个对象。后续给 `module.exports` 赋新值，顶层 `this` 仍指向原来的对象。
+- **顶层声明的普通函数**。直接调用 `fn()` 时，非严格函数里的 `this` 是 `globalThis`，严格函数里是 `undefined`。如果把函数挂到对象上，再通过 `obj.fn()` 调用，`this` 就是 `obj`。
+- **顶层定义的箭头函数**。箭头函数沿用外层的 `this`，因此这里取到的是初始的 `module.exports` 对象。
+
+```js
+// this-demo.cjs
+function fn() {
+  return this
+}
+
+function strictFn() {
+  'use strict'
+  return this
+}
+
+const arrow = () => this
+const obj = { fn }
+
+console.log(this === module.exports) // true
+console.log(fn() === globalThis) // true
+console.log(strictFn()) // undefined
+console.log(obj.fn() === obj) // true
+
+module.exports = { fn }
+console.log(this === module.exports) // false
+console.log(arrow() === this) // true
+```
 
 
 
@@ -499,13 +833,13 @@ console.log(this.b); // undefined
 
 文件路径：先尝试`LOAD_AS_FILE`，如果失败，则执行`LOAD_AS_DIRECTORY`
 
-![LOAD_AS_FILE：路径带扩展名就匹配该文件，否则依次尝试 .js、.json、.node](./assets/image-20261113182338204.png)
+![LOAD_AS_FILE：路径带扩展名就匹配该文件，否则依次尝试 .js、.json、.node](./assets/modules/image-20261113182338204.png)
 
-![LOAD_AS_DIRECTORY：先看 package.json 的 main，否则尝试 index.js、index.json、index.node](./assets/image-20261113182437686.png)
+![LOAD_AS_DIRECTORY：先看 package.json 的 main，否则尝试 index.js、index.json、index.node](./assets/modules/image-20261113182437686.png)
 
 包路径：先找到package，再进一步解析。
 
-![LOAD_NODE_MODULES：向上查找 node_modules，再按 exports 或文件、目录解析](./assets/image-20261113183018101.png)
+![LOAD_NODE_MODULES：向上查找 node_modules，再按 exports 或文件、目录解析](./assets/modules/image-20261113183018101.png)
 
 
 
@@ -729,8 +1063,36 @@ addon.hello();
 
 ES Module 是 JavaScript 语言标准里的模块格式。一个文件就是一个模块。对外的值用 `export` 声明，依赖用 `import` 声明。文件是 `.mjs`，Node会按照ES Module的语法规则解析该模块，或者最近一层 `package.json` 写了 `"type": "module"` 时，`.js` 也按ES Module处理。
 
-### 基本语法
 
+### 模块上下文
+ES Module 用 `import` 和 `export` 导入和导出。当前模块的信息可以从 `import.meta` 读取。
+
+- `import.meta.url` 是当前模块的 URL。本地文件的 URL 形如 `file:///app/config.mjs`，可以用 `new URL('./config.json', import.meta.url)` 定位同目录的文件。
+- `import.meta.filename` 和 `import.meta.dirname` 分别是模块文件和所在目录的绝对路径，对应 CommonJS 的 `__filename` 和 `__dirname`。这两个属性只在 `file:` 模块中可用，从 Node.js 20.11.0 和 21.2.0 起提供。
+
+这里的 `file:` 模块指**解析后的 URL 以 `file:` 开头**的模块。`import './utils.mjs'` 写的是相对路径，Node.js 会把它解析成类似 `file:///app/utils.mjs` 的 URL。用包名导入时，如果包的入口解析到磁盘上的文件，也属于这种情况。
+
+Node.js 默认还支持两种模块 URL。
+
+- `node:` 指 Node.js 内置模块，例如 `import { readFile } from 'node:fs/promises'`。内置模块 `fs` 即使用 `import 'fs'` 导入，也会解析成 `node:fs`。
+- `data:` 把内容直接写进 URL，例如 `import 'data:text/javascript,export default 42'`。代码来自 URL 本身，因此也没有对应的文件路径或目录。
+
+`https:` 之类的网络 URL 需要自定义加载器才能导入。
+
+```js
+// config.mjs
+import { readFileSync } from 'node:fs'
+
+export default function readConfig() {
+  const configURL = new URL('./config.json', import.meta.url)
+  return JSON.parse(readFileSync(configURL, 'utf8'))
+}
+```
+
+`readFileSync()` 可以直接接收 `file:` URL。需要文件系统路径字符串时，可以用 `node:url` 的 `fileURLToPath()` 转换。
+
+
+### 基本语法
 具名导出和默认导出：
 
 ```js
@@ -794,6 +1156,56 @@ console.log(n); // 1
 
 模块顶层的 `this` 是 `undefined`。文件里自己写的函数，`this` 按普通 JavaScript 的调用规则来。
 
+### 变量声明、对未声明变量赋值
+
+ES Module 有自己的模块作用域。顶层的 `var`、`let`、`const` 和 `function` 都在当前模块中建立绑定，不会自动成为 `globalThis` 的属性。其他模块可以通过 `import` 访问显式 `export` 的绑定。
+
+- 顶层普通代码块中的 `var` 仍属于模块作用域。写在函数里的 `var` 属于那个函数。
+- 块内的 `let`、`const` 和 `function` 声明都只在块内及其内部可见。
+- `name = value` 会先查找已有的绑定。找到可写的绑定时，就更新它的值。
+
+```js
+// scope.mjs
+if (true) {
+  var count = 1
+  const label = 'ready'
+}
+
+console.log(count) // 1
+console.log(typeof label) // 'undefined'，块外找不到 label
+console.log(Object.hasOwn(globalThis, 'count')) // false
+
+count = 2
+console.log(count) // 2
+accidentalValue = 2 // ReferenceError
+```
+
+ESM 自动使用严格模式。示例中如果找不到 `accidentalValue` 这个名字，执行到赋值语句时就会抛出 `ReferenceError`，也不会创建 `globalThis.accidentalValue`。如果错误没有被捕获，这次模块求值会失败，后续语句也不会执行。要显式写入全局对象，可以写 `globalThis.accidentalValue = 2`。
+
+两种模块的顶层声明都有各自的初始化时机。执行到声明前，`var` 的值是 `undefined`，读取 `let` 或 `const` 会抛出 `ReferenceError`，普通的 `function` 声明可以提前调用。
+
+### `this`指向问题
+
+- **模块顶层**。ES Module 的模块作用域规定顶层 `this` 为 `undefined`。
+- **顶层声明的普通函数**。ES Module 自动使用严格模式，所以直接调用 `fn()` 时，函数里的 `this` 是 `undefined`。通过 `obj.fn()` 调用时，`this` 是 `obj`。
+- **顶层定义的箭头函数**。它沿用模块顶层的 `this`，所以即使写成 `obj.arrow()`，函数里的 `this` 仍是 `undefined`。
+
+```js
+// this-demo.mjs
+function fn() {
+  return this
+}
+
+const arrow = () => this
+const obj = { fn, arrow }
+
+console.log(this) // undefined
+console.log(fn()) // undefined
+console.log(obj.fn() === obj) // true
+console.log(obj.arrow()) // undefined
+```
+
+
 
 
 ### 加载与执行
@@ -837,7 +1249,7 @@ Node 源码把一次模块加载抽象成 `ModuleJob`，把交给 V8 的模块�
 
 3. 裸标识符的解析过程：
 
-![裸标识符的解析过程](./assets/esm-parse-module.png)
+![裸标识符的解析过程](./assets/modules/esm-parse-module.png)
 
 
 
@@ -1563,7 +1975,7 @@ node --conditions=development --conditions=custom app.js
 
 5. 得到目标路径后，进入目标路径解析流程。
 
-![exports 解析：先匹配子路径，再按 Value 的类型继续](./assets/1794991921121.png)
+![exports 解析：先匹配子路径，再按 Value 的类型继续](./assets/modules/1794991921121.png)
 
 **最终记住三个核心：**
 

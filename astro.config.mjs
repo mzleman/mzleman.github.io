@@ -5,6 +5,15 @@ import { unified } from '@astrojs/markdown-remark';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://mzleman.github.io',
+	redirects: {
+		'/blog/nodejs-buffer': '/blog/nodejs-apis/modules/buffer',
+		'/blog/nodejs/topics/buffer': '/blog/nodejs-apis/modules/buffer',
+		'/blog/nodejs-event-loop': '/blog/nodejs/topics/event-loop',
+		'/blog/nodejs-modules': '/blog/nodejs/topics/modules',
+		'/blog/nodejs-apis/modules/child-process': '/blog/nodejs-apis/modules/concurrency',
+		'/blog/nodejs-apis/modules/worker-threads': '/blog/nodejs-apis/modules/concurrency',
+		'/blog/nodejs-apis/modules/cluster': '/blog/nodejs-apis/modules/concurrency',
+	},
 	devToolbar: {
 		enabled: false,
 	},

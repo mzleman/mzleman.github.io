@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1066" height="486" viewBox="-12 -44 1066 486" role="img" aria-labelledby="title" font-family="Menlo, Consolas, monospace" font-size="18">
+  <title id="title">父应用的挂载 Layer 引用子 Router，子 Router 的路由入口引用 Route</title>
+  <rect x="-12" y="-44" width="1066" height="486" rx="16" fill="#f7fafc"/>
+  <!-- app -->
+  <rect x="0" y="-32" width="338" height="462" rx="16" fill="#fff4df" stroke="#d5a864" stroke-width="1.5"/>
+  <text x="18" y="-2" fill="#815111" font-size="21" font-weight="bold">app</text>
+  <text x="320" y="-2" fill="#815111" font-size="16" text-anchor="end">Application</text>
+  <!-- app.router -->
+  <rect x="12" y="12" width="314" height="406" rx="12" fill="#e6f0ff" stroke="#8db5ec"/>
+  <text x="30" y="42" fill="#205598" font-weight="bold" font-size="21">app.router</text>
+  <text x="308" y="42" fill="#205598" font-size="16" text-anchor="end">Router Layer</text>
+  <rect x="24" y="56" width="290" height="46" rx="7" fill="#f2edff" stroke="#d8caf3"/>
+  <text x="36" y="85" fill="#67449a" font-weight="bold">params</text>
+  <text x="136" y="85" fill="#67449a">{}</text>
+  <text x="30" y="128" fill="#205598" font-weight="bold">stack</text>
+  <text x="308" y="128" fill="#205598" font-size="16" text-anchor="end">length = 1</text>
+  <rect x="24" y="140" width="290" height="266" rx="8" fill="#ffffff"/>
+  <text x="37" y="169" fill="#172e48" font-weight="bold">[0] Layer</text>
+  <text x="301" y="169" fill="#496383" font-size="17" text-anchor="end">/api</text>
+  <text x="37" y="201" fill="#496383">name</text>
+  <text x="137" y="201" fill="#172e48">'router'</text>
+  <text x="37" y="227" fill="#496383">keys</text>
+  <text x="137" y="227" fill="#172e48">[]</text>
+  <text x="37" y="253" fill="#496383">params</text>
+  <text x="137" y="253" fill="#172e48">undefined</text>
+  <text x="37" y="279" fill="#496383">handle</text>
+  <text x="137" y="279" fill="#172e48" font-weight="bold">router</text>
+  <path d="M210 273 H356" stroke="#205598" stroke-width="2.5"/>
+  <path d="M354 266 L365 273 L354 280 Z" fill="#205598"/>
+  <text x="37" y="305" fill="#496383">path</text>
+  <text x="137" y="305" fill="#172e48">undefined</text>
+  <text x="37" y="331" fill="#496383">slash</text>
+  <text x="137" y="331" fill="#172e48">false</text>
+  <text x="37" y="357" fill="#496383">matchers</text>
+  <text x="137" y="357" fill="#172e48">[match]</text>
+  <text x="37" y="383" fill="#496383">route</text>
+  <text x="137" y="383" fill="#172e48">undefined</text>
+  <!-- router -->
+  <rect x="370" y="12" width="314" height="406" rx="12" fill="#e6f0ff" stroke="#8db5ec"/>
+  <text x="388" y="42" fill="#205598" font-weight="bold" font-size="21">router</text>
+  <text x="666" y="42" fill="#205598" font-size="16" text-anchor="end">Router Layer</text>
+  <rect x="382" y="56" width="290" height="46" rx="7" fill="#f2edff" stroke="#d8caf3"/>
+  <text x="394" y="85" fill="#67449a" font-weight="bold">params</text>
+  <text x="494" y="85" fill="#67449a">{}</text>
+  <text x="388" y="128" fill="#205598" font-weight="bold">stack</text>
+  <text x="666" y="128" fill="#205598" font-size="16" text-anchor="end">length = 1</text>
+  <rect x="382" y="140" width="290" height="266" rx="8" fill="#ffffff"/>
+  <text x="395" y="169" fill="#172e48" font-weight="bold">[0] Layer</text>
+  <text x="659" y="169" fill="#496383" font-size="17" text-anchor="end">/product</text>
+  <text x="395" y="201" fill="#496383">name</text>
+  <text x="495" y="201" fill="#172e48">'handle'</text>
+  <text x="395" y="227" fill="#496383">keys</text>
+  <text x="495" y="227" fill="#172e48">[]</text>
+  <text x="395" y="253" fill="#496383">params</text>
+  <text x="495" y="253" fill="#172e48">undefined</text>
+  <text x="395" y="279" fill="#496383">route</text>
+  <text x="495" y="279" fill="#172e48">Route</text>
+  <path d="M564 273 H714" stroke="#06665b" stroke-width="2.5"/>
+  <path d="M712 266 L723 273 L712 280 Z" fill="#06665b"/>
+  <text x="395" y="305" fill="#496383">path</text>
+  <text x="495" y="305" fill="#172e48">undefined</text>
+  <text x="395" y="331" fill="#496383">slash</text>
+  <text x="495" y="331" fill="#172e48">false</text>
+  <text x="395" y="357" fill="#496383">matchers</text>
+  <text x="495" y="357" fill="#172e48">[match]</text>
+  <text x="395" y="383" fill="#496383">handle</text>
+  <text x="495" y="383" fill="#172e48" font-weight="bold">handle</text>
+  <!-- route -->
+  <rect x="728" y="12" width="314" height="406" rx="12" fill="#def4ef" stroke="#79c3b2"/>
+  <text x="746" y="42" fill="#06665b" font-weight="bold" font-size="21">route</text>
+  <text x="1024" y="42" fill="#06665b" font-size="16" text-anchor="end">Route Layer</text>
+  <text x="746" y="71" fill="#06665b">path</text>
+  <text x="842" y="71" fill="#172e48">'/product'</text>
+  <text x="746" y="96" fill="#06665b">methods</text>
+  <text x="832" y="96" fill="#172e48" font-size="16">{get:true}</text>
+  <text x="746" y="128" fill="#06665b" font-weight="bold">stack</text>
+  <text x="1024" y="128" fill="#06665b" font-size="16" text-anchor="end">length = 1</text>
+  <rect x="740" y="140" width="290" height="266" rx="8" fill="#ffffff"/>
+  <text x="753" y="169" fill="#172e48" font-weight="bold">[0] Layer</text>
+  <text x="753" y="201" fill="#496383">name</text>
+  <text x="853" y="201" fill="#172e48">'handler'</text>
+  <text x="753" y="227" fill="#496383">keys</text>
+  <text x="853" y="227" fill="#172e48">[]</text>
+  <text x="753" y="253" fill="#496383">params</text>
+  <text x="853" y="253" fill="#172e48">undefined</text>
+  <text x="753" y="279" fill="#496383">path</text>
+  <text x="853" y="279" fill="#172e48">undefined</text>
+  <text x="753" y="305" fill="#496383">slash</text>
+  <text x="853" y="305" fill="#172e48">false</text>
+  <text x="753" y="331" fill="#496383">matchers</text>
+  <text x="853" y="331" fill="#172e48">[match]</text>
+  <text x="753" y="357" fill="#496383">handle</text>
+  <text x="853" y="357" fill="#172e48" font-weight="bold">handler</text>
+  <text x="753" y="383" fill="#496383">method</text>
+  <text x="853" y="383" fill="#172e48" font-weight="bold">'get'</text>
+</svg>

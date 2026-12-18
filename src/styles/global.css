@@ -472,9 +472,14 @@ h4 {
 	line-height: 1.45;
 }
 
-.outline__item--3 a {
+.outline__item--3 a,
+.outline__item--4 a {
 	padding-left: 1.15rem;
 	font-size: 0.8rem;
+}
+
+.outline__item--4 a {
+	padding-left: 1.75rem;
 }
 
 .outline__item a:hover,

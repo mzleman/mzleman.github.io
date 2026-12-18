@@ -1,16 +1,10 @@
 ---
-title: Node.js Event Loop
 description: 浏览器事件循环回顾、Node.js 的六个阶段、微任务与 nextTick、进程退出流程和运行案例。
-date: 2026-12-04
-tags:
-  - nodejs
-  - javascript
-draft: false
 ---
 
 ## 回顾浏览器的 Task 和 Microtask
 
-![浏览器从有可执行任务的 Task Queue 选一个任务执行，然后清空微任务队列，并在有渲染机会时更新页面](./assets/browser-event-loop.svg)
+![浏览器从有可执行任务的 Task Queue 选一个任务执行，然后清空微任务队列，并在有渲染机会时更新页面](./assets/event-loop/browser-event-loop.svg)
 
 HTML 标准把定时器回调、真实用户输入触发的事件派发等工作称为 **task**，平时也叫宏任务。每个事件循环可以有一个或多个 **task queue**。任务先按来源（task source）归类，例如定时器、用户交互和网络活动。每个来源关联到一个队列，多个来源也可以共用同一个队列。
 
@@ -22,7 +16,7 @@ HTML 标准把定时器回调、真实用户输入触发的事件派发等工作
 
 Node.js 由 libuv 驱动事件循环。沿图中左侧的箭头往下读，从执行全局代码、首次额外执行 timers，到 `pending callbacks` 进入第一轮。绿色标出日常开发最常碰到的四个阶段，图下方接着画出循环何时停止，以及进程退出前会执行哪些回调。
 
-![Node.js 首次进入或重入 libuv 时会额外检查到期的定时器。循环无工作时触发 beforeExit，监听器返回后清空 nextTick 和微任务队列，再判断重入循环或触发 exit](./assets/node-event-loop-lifecycle.svg)
+![Node.js 首次进入或重入 libuv 时会额外检查到期的定时器。循环无工作时触发 beforeExit，监听器返回后清空 nextTick 和微任务队列，再判断重入循环或触发 exit](./assets/event-loop/node-event-loop-lifecycle.svg)
 
 1. **执行全局代码。** 以普通 CommonJS 入口为例，Node.js 先运行脚本的同步顶层代码。这时可以登记 `setTimeout()`、`setImmediate()`，或发起异步 I/O。同步代码返回后，Node.js 会处理已排队的 nextTick 和微任务，再进入下面的 libuv 循环。ESM 入口的队列顺序见后文。
 2. **进入 libuv 时额外检查 timers。** 从 libuv 1.45.0（Node.js 20）起，每次调用 `uv_run(UV_RUN_DEFAULT)` 时，如果循环仍然活跃，libuv 会在进入内部 `while` 循环前检查一次定时器。这个检查在首次启动和 `beforeExit` 之后重新进入 libuv 时都适用。只有已经到期的定时器会在这一步执行。
@@ -87,7 +81,7 @@ process.on('exit', (code) => console.log('exit', code));
 
 ## 微任务队列与 nextTick 队列
 
-![Node.js 通常先清空 nextTick 队列，再清空 V8 微任务队列。示例在 CJS 入口先输出 nextTick，在 ESM 入口先输出微任务](./assets/node-microtasks.svg)
+![Node.js 通常先清空 nextTick 队列，再清空 V8 微任务队列。示例在 CJS 入口先输出 nextTick，在 ESM 入口先输出微任务](./assets/event-loop/node-microtasks.svg)
 
 Node.js 有两条各自按入队顺序执行的队列。
 
@@ -110,7 +104,7 @@ console.log('sync');
 
 **为什么有 nextTick？** Node.js 的回调式 API 需要一种方式，让调用者先把当前同步代码执行完，再尽早收到回调。比如缓存命中可以立刻拿到结果，缓存未命中得等 I/O。如果命中时直接调用回调，调用者观察到的顺序就会随缓存状态改变。用 `process.nextTick()` 推迟命中路径后，两条路径都能保持异步。构造函数需要等调用者装好监听器再发出事件，也是同一类需求。现代 Node.js 文档建议，大多数用户代码只需推迟执行时用 `queueMicrotask()`。[Node.js process API](https://nodejs.org/api/process.html#processnexttickcallback-args) · [nextTick 的使用场景](https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick#why-use-processnexttick)
 
-![缓存命中时用 nextTick 推迟回调，未命中时等待异步 I/O，两条路径都让调用者先跑完同步代码](./assets/node-next-tick-cache.svg)
+![缓存命中时用 nextTick 推迟回调，未命中时等待异步 I/O，两条路径都让调用者先跑完同步代码](./assets/event-loop/node-next-tick-cache.svg)
 
 ## 案例与输出
 
@@ -243,7 +237,7 @@ exit
 
 如果在**同一个 I/O 回调**里登记这两个回调，`setImmediate(cb)` 会先执行，因为该 I/O 回调之后，check 阶段先于常规 timers 阶段。[Node.js 指南中的对照示例](https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick#setimmediate-vs-settimeout) · [libuv 循环源码](https://github.com/nodejs/node/blob/v24.x/deps/uv/src/unix/core.c#L399)
 
-![入口顶层登记时，首次检查 timers 决定哪一个先执行。同一个 I/O 回调里，setImmediate 先执行。check 阶段中新登记的 immediate 留到下一轮](./assets/node-io-and-immediate.svg)
+![入口顶层登记时，首次检查 timers 决定哪一个先执行。同一个 I/O 回调里，setImmediate 先执行。check 阶段中新登记的 immediate 留到下一轮](./assets/event-loop/node-io-and-immediate.svg)
 
 把下面的代码保存为 `io-order.cjs` 后用 Node.js 运行，可以看到 I/O 回调里两个调度 API 的执行顺序。
 
