@@ -9,10 +9,11 @@ interface Props {
 	headings: MarkdownHeading[];
 	date?: Date;
 	tags?: string[];
+	showTitle?: boolean;
 	parent?: { title: string; href: string };
 }
 
-const { title, description, headings, date, tags = [], parent } = Astro.props;
+const { title, description, headings, date, tags = [], showTitle = true, parent } = Astro.props;
 const outlineHeadings = headings.filter(({ depth }) => depth >= 2 && depth <= 4);
 const showOutline = outlineHeadings.length > 0;
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
@@ -38,7 +39,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', {
 				<span class="breadcrumb__current" aria-current="page">{title}</span>
 			</nav>
 			<header class="article-header">
-				<h1>{title}</h1>
+				{showTitle && <h1>{title}</h1>}
 				{date && (
 					<p class="meta">
 						<time datetime={date.toISOString()}>{dateFormat.format(date)}</time>

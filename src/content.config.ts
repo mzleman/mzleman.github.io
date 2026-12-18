@@ -14,6 +14,7 @@ const blog = defineCollection({
 		date: z.coerce.date(),
 		tags: z.array(z.string()).default([]),
 		draft: z.boolean().default(false),
+		showTitle: z.boolean().optional(),
 		layout: z.enum(['article', 'module-index', 'topic-page']).default('article'),
 		topics: z.array(z.object({
 			id: z.string().min(1),

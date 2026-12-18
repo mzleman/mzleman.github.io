@@ -87,6 +87,7 @@ const { description } = entry.data;
 		headings={headings}
 		date={entry.collection === 'blog' ? entry.data.date : undefined}
 		tags={entry.collection === 'blog' ? entry.data.tags : undefined}
+		showTitle={entry.collection === 'blog' ? entry.data.showTitle : undefined}
 		parent={'parent' in props ? props.parent : undefined}
 	>
 		<Content />

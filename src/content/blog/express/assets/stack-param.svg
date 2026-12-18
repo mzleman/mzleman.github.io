@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="700" viewBox="-12 -44 888 700" role="img" aria-labelledby="title" font-family="Menlo, Consolas, monospace" font-size="18">
+  <title id="title">按 id、version、id 注册，先处理 version 再处理 id，最后执行 getProduct</title>
+  <rect x="-12" y="-44" width="888" height="700" rx="16" fill="#f7fafc"/>
+  <!-- app -->
+  <rect x="0" y="-32" width="428" height="490" rx="16" fill="#fff4df" stroke="#d5a864" stroke-width="1.5"/>
+  <text x="18" y="-2" fill="#815111" font-size="21" font-weight="bold">app</text>
+  <text x="410" y="-2" fill="#815111" font-size="16" text-anchor="end">Application</text>
+  <!-- app.router -->
+  <rect x="12" y="12" width="404" height="434" rx="12" fill="#e6f0ff" stroke="#8db5ec"/>
+  <text x="30" y="42" fill="#205598" font-weight="bold" font-size="21">app.router</text>
+  <text x="398" y="42" fill="#205598" font-size="16" text-anchor="end">Router Layer</text>
+  <rect x="24" y="56" width="380" height="72" rx="7" fill="#f2edff" stroke="#d8caf3"/>
+  <text x="36" y="85" fill="#67449a" font-weight="bold">params.id</text>
+  <text x="143" y="85" fill="#67449a" font-size="17">[validateId, loadProduct]</text>
+  <text x="36" y="113" fill="#67449a" font-weight="bold">params.version</text>
+  <text x="208" y="113" fill="#67449a" font-size="17">[validateVersion]</text>
+  <text x="30" y="156" fill="#205598" font-weight="bold">stack</text>
+  <text x="398" y="156" fill="#205598" font-size="16" text-anchor="end">length = 1</text>
+  <rect x="24" y="168" width="380" height="266" rx="8" fill="#ffffff"/>
+  <text x="37" y="197" fill="#172e48" font-weight="bold">[0] Layer</text>
+  <text x="391" y="197" fill="#496383" font-size="16" text-anchor="end">/api/:version/product/:id</text>
+  <text x="37" y="229" fill="#496383">name</text>
+  <text x="137" y="229" fill="#172e48">'handle'</text>
+  <text x="37" y="255" fill="#496383">keys</text>
+  <text x="137" y="255" fill="#172e48">[]</text>
+  <text x="37" y="281" fill="#496383">params</text>
+  <text x="137" y="281" fill="#172e48">undefined</text>
+  <text x="37" y="307" fill="#496383">route</text>
+  <text x="137" y="307" fill="#172e48">Route</text>
+  <path d="M206 301 H446" stroke="#06665b" stroke-width="2.5"/>
+  <path d="M444 294 L455 301 L444 308 Z" fill="#06665b"/>
+  <text x="37" y="333" fill="#496383">path</text>
+  <text x="137" y="333" fill="#172e48">undefined</text>
+  <text x="37" y="359" fill="#496383">slash</text>
+  <text x="137" y="359" fill="#172e48">false</text>
+  <text x="37" y="385" fill="#496383">matchers</text>
+  <text x="137" y="385" fill="#172e48">[match]</text>
+  <text x="37" y="411" fill="#496383">handle</text>
+  <text x="137" y="411" fill="#172e48" font-weight="bold">handle</text>
+  <!-- route -->
+  <rect x="460" y="12" width="404" height="434" rx="12" fill="#def4ef" stroke="#79c3b2"/>
+  <text x="478" y="42" fill="#06665b" font-weight="bold" font-size="21">route</text>
+  <text x="846" y="42" fill="#06665b" font-size="16" text-anchor="end">Route Layer</text>
+  <text x="478" y="71" fill="#06665b">path</text>
+  <text x="554" y="71" fill="#172e48" font-size="17">'/api/:version/product/:id'</text>
+  <text x="478" y="96" fill="#06665b">methods</text>
+  <text x="564" y="96" fill="#172e48" font-size="16">{get:true}</text>
+  <text x="478" y="156" fill="#06665b" font-weight="bold">stack</text>
+  <text x="846" y="156" fill="#06665b" font-size="16" text-anchor="end">length = 1</text>
+  <rect x="472" y="168" width="380" height="266" rx="8" fill="#ffffff"/>
+  <text x="485" y="197" fill="#172e48" font-weight="bold">[0] Layer</text>
+  <text x="485" y="229" fill="#496383">name</text>
+  <text x="585" y="229" fill="#172e48">'getProduct'</text>
+  <text x="485" y="255" fill="#496383">keys</text>
+  <text x="585" y="255" fill="#172e48">[]</text>
+  <text x="485" y="281" fill="#496383">params</text>
+  <text x="585" y="281" fill="#172e48">undefined</text>
+  <text x="485" y="307" fill="#496383">path</text>
+  <text x="585" y="307" fill="#172e48">undefined</text>
+  <text x="485" y="333" fill="#496383">slash</text>
+  <text x="585" y="333" fill="#172e48">false</text>
+  <text x="485" y="359" fill="#496383">matchers</text>
+  <text x="585" y="359" fill="#172e48">[match]</text>
+  <text x="485" y="385" fill="#496383">handle</text>
+  <text x="585" y="385" fill="#172e48" font-weight="bold">getProduct</text>
+  <text x="485" y="411" fill="#496383">method</text>
+  <text x="585" y="411" fill="#172e48" font-weight="bold">'get'</text>
+  <g transform="translate(-6 12)">
+    <text x="16" y="480" fill="#172e48" font-weight="bold">GET /api/v1/product/42</text>
+    <text x="860" y="480" fill="#496383" text-anchor="end">layer.keys = ['version', 'id']</text>
+    <rect x="12" y="494" width="618" height="138" rx="10" fill="#efeafa" stroke="#ad9bd2"/>
+    <rect x="662" y="494" width="202" height="138" rx="10" fill="#def4ef" stroke="#79c3b2"/>
+    <text x="321" y="523" fill="#67449a" text-anchor="middle">processParams()</text>
+    <text x="763" y="523" fill="#06665b" text-anchor="middle">route.dispatch()</text>
+    <rect x="24" y="538" width="196" height="80" rx="8" fill="white"/>
+    <text x="122" y="566" text-anchor="middle" fill="#67449a">version = 'v1'</text>
+    <text x="122" y="600" text-anchor="middle" fill="#172e48">validateVersion</text>
+    <rect x="262" y="538" width="356" height="80" rx="8" fill="white"/>
+    <text x="440" y="566" text-anchor="middle" fill="#67449a">id = '42'</text>
+    <text x="343" y="600" text-anchor="middle" fill="#172e48">validateId</text>
+    <text x="534" y="600" text-anchor="middle" fill="#172e48">loadProduct</text>
+    <rect x="674" y="538" width="178" height="80" rx="8" fill="white"/>
+    <text x="763" y="566" text-anchor="middle" fill="#06665b">GET</text>
+    <text x="763" y="600" text-anchor="middle" fill="#172e48">getProduct</text>
+    <path d="M224 594 H250 M411 594 H450" stroke="#67449a" stroke-width="2.5"/>
+    <path d="M247 587 L258 594 L247 601 Z M448 587 L459 594 L448 601 Z" fill="#67449a"/>
+    <path d="M622 594 H658" stroke="#06665b" stroke-width="2.5"/>
+    <path d="M656 587 L667 594 L656 601 Z" fill="#06665b"/>
+  </g>
+</svg>
