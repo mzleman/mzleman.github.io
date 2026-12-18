@@ -125,7 +125,11 @@ console.log(inspect(config, { depth: null }))
 
 ## `promisify()`
 
-`promisify(fn)` 接收一个回调风格的函数，并返回一个可以用 `await` 调用的新函数。原函数的最后一个参数应是 `(err, result) => {}` 形式的回调。成功时 Promise 得到 `result`，失败时 Promise 被拒绝。
+`promisify(fn)` 接收一个回调风格的函数，并返回一个可以用 `await` 调用的函数。默认情况下，原函数的最后一个参数应是错误优先回调 `callback(err, ...values)`。包装函数会把调用时传入的实参转发给原函数，并在末尾补上回调。Promise 默认只用 `err` 后面的第一个值兑现。
+
+- `callback(null, 'John', 20)` → 兑现为 `'John'`，后面的 `20` 被忽略。
+- `callback(null)` → 兑现为 `undefined`。
+- `callback(new Error('boom'))` → 以该错误拒绝。
 
 ```js
 // promisify.mjs
@@ -144,3 +148,38 @@ try {
 ```
 
 在脚本同目录保存一份内容为 `{"name":"demo"}` 的 `config.json`，运行 `node promisify.mjs` 会输出 `demo`。文件缺失时，读取失败会进入 `catch`。`promisify()` 适合接入只有回调接口的旧代码或第三方库。Node.js 已经为文件读写提供了 `node:fs/promises`，新代码可以直接使用。 [Node.js `util.promisify()` 文档](https://nodejs.org/api/util.html#utilpromisifyoriginal)
+
+### 用 `promisify.custom` 保留多个成功值
+
+在原函数上设置 `fn[promisify.custom]` 后，`promisify(fn)` 会直接返回这个自定义函数。自定义函数自行声明参数、调用原函数并传入回调，再决定用什么值兑现 Promise。
+
+下面用同一个 `getUser()` 比较两次转换的结果。默认转换得到 `'John'`，设置自定义函数后再转换，就能得到包含 `name` 和 `age` 的对象。
+
+```js
+// promisify-custom.mjs
+import { promisify } from 'node:util'
+
+function getUser(opt, callback) {
+  callback(null, opt.name, opt.age)
+}
+
+const user = { name: 'John', age: 20 }
+const getNameAsync = promisify(getUser)
+console.log(await getNameAsync(user)) // John
+
+getUser[promisify.custom] = (opt) =>
+  new Promise((resolve, reject) => {
+    getUser(opt, (err, name, age) => {
+      if (err) {
+        reject(err)
+        return
+      }
+      resolve({ name, age })
+    })
+  })
+
+const getUserAsync = promisify(getUser)
+console.log(await getUserAsync(user)) // { name: 'John', age: 20 }
+```
+
+调用 `getUserAsync(user)` 时，`user` 是实参，`opt` 是接收它的形参，两者指向同一个对象。示例里的回调由自定义实现传给 `getUser`。如果原函数的签名是 `fn(a, b, callback)`，自定义函数也可以声明 `(a, b)`，再调用 `fn(a, b, callback)`。 [Node.js `util.promisify.custom` 文档](https://nodejs.org/api/util.html#utilpromisifycustom)

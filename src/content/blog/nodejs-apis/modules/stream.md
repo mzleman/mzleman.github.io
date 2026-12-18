@@ -783,6 +783,40 @@ async function gzipFile() {
 gzipFile();
 ```
 
+### 用一条 `pipeline()` 连接子进程
+
+对于链路中间的流，`pipeline()` 把上游的数据写入它的可写端，再把它的可读端交给下游。写成 `pipeline(source, child.stdin, child.stdout, destination)` 时，`pipeline()` 会尝试从 `child.stdin` 读取数据交给下一段。`child.stdin` 是父进程用来写入子进程的流，输出要从 `child.stdout` 读取。子进程内部的程序负责把输入变成输出。
+
+用 `Duplex.from({ writable: child.stdin, readable: child.stdout })` 可以把两个流合成一个中间阶段。父进程往这个双工流写入时，数据进入子进程的 stdin。从双工流读取时，拿到的是子进程的 stdout。下面的 `cat` 直接原样转发输入。 [Node.js 文档 · `Duplex.from()`](https://nodejs.org/api/stream.html#streamduplexfromsrc)
+
+```js
+const { spawn } = require('node:child_process');
+const { createReadStream } = require('node:fs');
+const { Duplex } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+
+async function run() {
+  const child = spawn('cat', [], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const childStream = Duplex.from({
+    writable: child.stdin,
+    readable: child.stdout,
+  });
+
+  await pipeline(createReadStream('input.txt'), childStream, process.stdout, {
+    end: false,
+  });
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
+```
+
+### `{ end: false }` 只作用于最后的目的地
+
+`pipeline()` 默认会在传输结束时对最后的目的地调用 `end()`。例子里的 `{ end: false }` 让 `process.stdout` 保持可写，后续代码还可以调用 `console.log()`。中间阶段的写入端仍然会正常结束。文件读完后，`child.stdin` 会结束写入，`cat` 收到 EOF 后退出。 [Node.js 文档 · `pipeline()` 的 `end` 选项](https://nodejs.org/api/stream.html#streampipelinesource-transforms-destination-options)
+
 ### 为什么通常优先用 `pipeline()`
 
 上游读取失败时，`pipe()` 不会自动把上游的 `'error'` 传给下游，也不会自动关闭下游。即使应用监听并记录了上游的错误，仍然要负责清理链路里的其他流。`pipeline()` 会监控各个阶段。任一阶段失败时，它会对链路中尚未结束或关闭的流调用 `destroy(err)`，让这些流通过 `_destroy()` 清理资源，并把失败报告给调用方。 [Node.js 文档 · `pipe()` 的错误处理](https://nodejs.org/api/stream.html#readablepipedestination-options) · [Node.js 文档 · `pipeline()` 的销毁规则](https://nodejs.org/api/stream.html#streampipelinesource-transforms-destination-callback)
