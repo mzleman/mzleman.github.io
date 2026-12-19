@@ -892,18 +892,192 @@ users.get('/user/:userId', (req, res) => {
 
 ## 常用三方库
 
-下面的示例沿用第一节的 `app`，可以按需安装对应的包。要一起试用这些库，先安装依赖，再把日志、响应头和压缩中间件注册在业务路由前面。
+下面的路由和中间件示例沿用第一节的 `app`。按需安装用到的包，把日志、响应头和压缩中间件注册在业务路由前面，把新增路由放在 404 和错误处理中间件前面。
+
+文中的 npm 下载量取自 2026-12-12 至 2026-12-18 的七天统计，包含直接安装、间接依赖和 CI 下载。[npm 下载量 API](https://api.npmjs.org/downloads/point/2026-12-12:2026-12-18/redis,ioredis,zod,express-validator,ejs,pug,mysql2,mongodb,pg,debug,morgan)
 
 ```bash
 npm install ejs compression debug morgan helmet @godaddy/terminus
 ```
 
-### 模板引擎
+### 请求参数校验
 
-Express 通过 `res.render()` 调用模板引擎。EJS 可以在 HTML 里嵌入 JavaScript 表达式，Pug 用缩进表示标签层级。下面用 EJS 渲染商品详情页。[Express 模板引擎指南](https://expressjs.com/en/guide/using-template-engines/) · [EJS](https://ejs.co/)
+`express.json()` 把 JSON 解析成 `req.body`。接口仍要校验字段的类型、范围和必填规则。可以用 Zod 的 schema 校验 `req.body`、`req.params` 和 `req.query`，也可以用 `express-validator` 把字段规则直接注册为路由中间件。[Zod 基础用法](https://zod.dev/basics) · [express-validator 入门](https://express-validator.github.io/docs/guides/getting-started/)
+
+| npm 包 | 七天下载量 | 在商品预览接口中的调用 |
+| --- | ---: | --- |
+| `zod` | 528,175,157 | 定义 `z.object(...)`，调用 `safeParse(req.body)` 获取 `data` 或 `error`。 |
+| `express-validator` | 2,228,008 | 用 `body(...)` 注册字段规则，调用 `validationResult(req)` 取错误，再用 `matchedData(req)` 取通过校验的数据。 |
+
+#### Zod
+
+安装 `npm install zod`。在 `express.json()` 之后添加 `POST /product/preview`，返回校验和转换后的商品数据。`safeParse()` 通过 `success` 区分成功和失败，业务逻辑读取成功分支的 `data`。[Zod 基础用法](https://zod.dev/basics)
 
 ```js
-app.set('view engine', 'ejs');
+import { z } from 'zod';
+
+const productInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  priceInCents: z.number().int().nonnegative(),
+});
+
+app.post('/product/preview', (req, res) => {
+  const result = productInput.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({
+      error: '商品参数无效',
+      details: result.error.issues.map(({ path, message }) => ({ path, message })),
+    });
+  }
+
+  res.json(result.data);
+});
+```
+
+```bash
+curl -i http://localhost:3000/product/preview \
+  -H 'Content-Type: application/json' \
+  -d '{"name":" 键盘 ","priceInCents":9900}'
+```
+
+这个请求返回 `200` 和 `{"name":"键盘","priceInCents":9900}`。把 `9900` 改成 JSON 字符串 `"9900"`，接口返回 `400`。查询参数和路径参数里的数字通常以字符串传入，需要按接口约定显式转换。
+
+#### express-validator
+
+安装 `npm install express-validator`。用下面的中间件版替换上面的商品预览路由，可以复用同一条 `curl` 命令。校验查询字符串和路径参数时，分别用 `query()` 和 `param()` 选取字段。[matchedData 文档](https://express-validator.github.io/docs/api/matched-data/)
+
+```js
+import { body, matchedData, validationResult } from 'express-validator';
+
+app.post(
+  '/product/preview',
+  body('name').isString().bail().trim().custom((value) => value.length >= 1 && value.length <= 100),
+  body('priceInCents').custom((value) => Number.isSafeInteger(value) && value >= 0),
+  (req, res) => {
+    if (!validationResult(req).isEmpty()) {
+      return res.status(400).json({ error: '商品参数无效' });
+    }
+
+    res.json(matchedData(req));
+  },
+);
+```
+
+### 数据库驱动（Driver）
+
+下面的示例可以各自保存为 `.mjs` 文件，用 `node` 运行，查询结束后关闭连接。接入 Express 时，在路由外创建并复用客户端或连接池，在服务停机时关闭。
+
+| 数据库 | npm 包 | 七天下载量 | 基本查询 |
+| --- | --- | ---: | --- |
+| Redis | `redis`（node-redis） | 24,660,529 | `client.get(key)` |
+| Redis | `ioredis` | 47,704,453 | `client.get(key)` |
+| MySQL | `mysql2` | 28,743,267 | `connection.query(sql)` 返回 `[rows, fields]` |
+| MongoDB | `mongodb` | 22,747,473 | `collection.findOne(filter)` 返回文档或 `null` |
+| PostgreSQL | `pg` | 116,962,501 | `client.query(sql)` 返回包含 `rows` 的结果对象 |
+
+#### Redis · node-redis 与 ioredis
+
+这七天里，`ioredis` 的 npm 下载量约为 `redis` 的 1.93 倍。Redis 官方对新项目推荐 node-redis，并继续支持 `ioredis`。两者的 `get(key)` 都会在键不存在时返回 `null`，连接和关闭的调用不同。[node-redis 文档](https://redis.io/docs/latest/develop/clients/nodejs/) · [ioredis 文档](https://redis.io/docs/latest/develop/clients/ioredis/)
+
+| npm 包 | 连接 | 读取键 | 关闭 |
+| --- | --- | --- | --- |
+| `redis` | `createClient({ url })` 后 `await client.connect()` | `await client.get(key)` | `await client.close()` |
+| `ioredis` | `new Redis(url)` 会自动连接 | `await client.get(key)` | `client.disconnect()` |
+
+安装 `npm install redis` 后，可用 node-redis 读取同一个商品名称键。两个脚本都可以连接本地 Redis，也可以通过 `REDIS_URL` 指定地址。
+
+```js
+import { createClient } from 'redis';
+
+const client = createClient({ url: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379' });
+client.on('error', (err) => console.error('Redis 连接错误', err));
+await client.connect();
+
+try {
+  console.log(await client.get('product:1:name'));
+} finally {
+  await client.close();
+}
+```
+
+安装 `npm install ioredis` 后，用下面的脚本执行相同的查询。
+
+```js
+import { Redis } from 'ioredis';
+
+const client = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
+client.on('error', (err) => console.error('Redis 连接错误', err));
+
+try {
+  console.log(await client.get('product:1:name'));
+} finally {
+  client.disconnect();
+}
+```
+
+#### MySQL · mysql2
+
+安装 `npm install mysql2`，把 MySQL 连接字符串设为 `MYSQL_URL`，格式为 `mysql://USER:PASSWORD@HOST:3306`。`mysql2/promise` 提供 Promise API。下面的查询返回 `{ id: 1 }`，无需预先建表。[MySQL2 快速入门](https://sidorares.github.io/node-mysql2/docs)
+
+```js
+import mysql from 'mysql2/promise';
+
+const connection = await mysql.createConnection(process.env.MYSQL_URL);
+
+try {
+  const [rows] = await connection.query('SELECT 1 AS id');
+  console.log(rows[0]);
+} finally {
+  await connection.end();
+}
+```
+
+#### MongoDB · mongodb
+
+安装官方驱动 `npm install mongodb`，启动本地 MongoDB 或设置 `MONGODB_URL`。下面用 `findOne()` 从 `shop` 数据库的 `products` 集合查询 `id` 为 `1` 的文档，查不到时返回 `null`。[MongoDB Node.js 驱动入门](https://www.mongodb.com/docs/drivers/node/current/get-started/)
+
+```js
+import { MongoClient } from 'mongodb';
+
+const client = new MongoClient(process.env.MONGODB_URL ?? 'mongodb://127.0.0.1:27017');
+
+try {
+  await client.connect();
+  const products = client.db('shop').collection('products');
+  console.log(await products.findOne({ id: 1 }));
+} finally {
+  await client.close();
+}
+```
+
+#### PostgreSQL · pg
+
+安装 `npm install pg`，把 PostgreSQL 连接字符串设为 `DATABASE_URL`，格式为 `postgresql://USER:PASSWORD@HOST:5432/DBNAME`。下面使用 `Client` 建立单个连接，查询返回 `{ id: 1 }`，无需预先建表。[node-postgres 连接指南](https://node-postgres.com/features/connecting)
+
+```js
+import { Client } from 'pg';
+
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+
+try {
+  const { rows } = await client.query('SELECT 1 AS id');
+  console.log(rows[0]);
+} finally {
+  await client.end();
+}
+```
+
+### 模板引擎
+
+Express 通过 `res.render()` 调用模板引擎。EJS 在 HTML 里嵌入 JavaScript 表达式，Pug 用缩进表示标签层级。两个版本共用下面的商品详情路由，选择一种引擎配置 `view engine` 即可。[Express 模板引擎指南](https://expressjs.com/en/guide/using-template-engines/) · [EJS](https://ejs.co/) · [Pug 与 Express](https://pugjs.org/api/express.html)
+
+| npm 包 | 七天下载量 | Express 配置 | 模板文件 |
+| --- | ---: | --- | --- |
+| `ejs` | 68,216,937 | `app.set('view engine', 'ejs')` | `views/product.ejs` |
+| `pug` | 6,080,951 | `app.set('view engine', 'pug')` | `views/product.pug` |
+
+```js
 app.locals.siteName = '商品目录';
 
 app.get('/product/42', (req, res) => {
@@ -911,11 +1085,18 @@ app.get('/product/42', (req, res) => {
 });
 ```
 
-在项目的 `views/product.ejs` 中，`siteName` 来自 `app.locals`，`title` 来自这次 `res.render()` 调用。`<%= ... %>` 输出经过 HTML 转义的值。
+`siteName` 来自 `app.locals`，`title` 来自这次 `res.render()` 调用。安装 `npm install ejs` 后，在 `views/product.ejs` 里用 `<%= ... %>` 输出经过 HTML 转义的值。
 
 ```html
 <title><%= siteName %></title>
 <h1><%= title %></h1>
+```
+
+安装 `npm install pug` 后，在 `views/product.pug` 里用 `=` 输出同样的值，Pug 也会做 HTML 转义。
+
+```pug
+title= siteName
+h1= title
 ```
 
 ### 响应压缩
@@ -939,6 +1120,11 @@ DEBUG='express:*,router,router:*' node app.mjs
 ```
 
 业务代码可以用 `debug` 定义自己的命名空间。要记录请求方法、URL、状态码和响应时间，可以用 `morgan`。下面把访问日志注册在路由之前，让它也能记录后续的 404 和错误响应。[debug](https://github.com/debug-js/debug) · [morgan 文档](https://expressjs.com/en/resources/middleware/morgan/)
+
+| npm 包 | 七天下载量 | 调用方式 |
+| --- | ---: | --- |
+| `debug` | 1,040,742,492 | `debug('notes:user')` 创建日志函数，业务代码按需调用。 |
+| `morgan` | 19,883,471 | `app.use(morgan('tiny'))` 注册 HTTP 访问日志中间件。 |
 
 ```js
 import debug from 'debug';
