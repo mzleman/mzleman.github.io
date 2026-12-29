@@ -260,6 +260,13 @@ h4 {
 	margin-top: 2.5rem;
 }
 
+.home-note {
+	margin: 0.85rem 0 0;
+	color: var(--muted);
+	font-size: 0.95rem;
+}
+
+.hero + .home-note + .block,
 .hero + .block {
 	margin-top: 1.15rem;
 }
